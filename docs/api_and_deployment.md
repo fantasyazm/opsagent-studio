@@ -13,8 +13,10 @@
 
 ### 1.2 安装与初始化
 
+**Windows (PowerShell)**：
+
 ```powershell
-# 1. 创建虚拟环境并安装项目（含测试依赖）
+# 1. 创建虚拟环境并安装项目（含测试与 lint 依赖）
 python -X utf8 -m venv .venv
 .venv\Scripts\python.exe -X utf8 -m pip install --upgrade pip
 .venv\Scripts\python.exe -X utf8 -m pip install -e ".[dev]"
@@ -26,11 +28,36 @@ Copy-Item .env.example .env
 .venv\Scripts\python.exe -X utf8 -m opsagent.cli seed
 ```
 
+**Linux / macOS (Bash/Zsh)**：
+
+```bash
+# 1. 创建并激活虚拟环境
+python3 -X utf8 -m venv .venv
+source .venv/bin/activate
+python -X utf8 -m pip install --upgrade pip
+python -X utf8 -m pip install -e ".[dev]"
+
+# 2. 复制环境变量模板并按需设置环境变量
+cp .env.example .env
+export OPSAGENT_PROJECT_ROOT="$(pwd)"
+# 生产环境建议开启访问令牌与显式 CORS 白名单：
+# export OPSAGENT_API_TOKEN="your-strong-random-token"
+# export CORS_ALLOW_ORIGINS="https://ops.example.com"
+
+# 3. 幂等初始化沙盒数据与 SQLite 指标库
+python -X utf8 -m opsagent.cli seed
+```
+
 ### 1.3 启动 Web 控制台与 API 服务
 
 ```powershell
-# 启动服务（默认监听 127.0.0.1:8000，可通过 --port 自定义）
+# Windows (PowerShell)
 .venv\Scripts\python.exe -X utf8 -m opsagent.cli serve --port 18080
+```
+
+```bash
+# Linux / macOS (Bash/Zsh)
+python -X utf8 -m opsagent.cli serve --host 127.0.0.1 --port 18080
 ```
 
 服务启动后：
@@ -42,18 +69,21 @@ Copy-Item .env.example .env
 
 ## 2. 环境变量说明
 
-所有配置通过 `src/opsagent/config.py`（Pydantic Settings v2）从 `.env` 或进程环境变量加载，路径均基于项目根目录自动解析：
+所有配置通过 `src/opsagent/config.py`（Pydantic Settings v2）从项目根 `.env` 或进程环境变量加载，支持通过 `OPSAGENT_PROJECT_ROOT` 跨工作目录定位数据与配置目录：
 
 | 变量名 | 默认值 | 说明 |
 | :--- | :--- | :--- |
+| `OPSAGENT_PROJECT_ROOT` | 自动定位项目根 | 可选项目根目录覆盖，跨 CWD 或非可编辑安装运行时用于定位 `.env`、`data/`、`reports/`、`docs/` |
 | `LLM_MODE` | `replay` | 运行模式：`replay`（离线确定性）或 `live`（真实大模型） |
 | `OPENAI_API_KEY` | 空 | OpenAI 兼容接口密钥（优先读取） |
 | `DASHSCOPE_API_KEY` | 空 | 阿里云百炼密钥（未设 `OPENAI_API_KEY` 时自动兜底使用） |
 | `OPENAI_BASE_URL` | `https://dashscope.aliyuncs.com/compatible-mode/v1` | OpenAI 兼容 API 基地址 |
 | `LLM_MODEL` | `qwen-plus` | 主推理模型名称 |
 | `LLM_FALLBACK_MODEL` | `qwen-turbo` | 主模型失败或限流时的自动降级模型 |
-| `EMBEDDING_BACKEND` | `local` | 向量后端：`local`（离线确定性向量）或 `api` |
-| `RERANK_BACKEND` | `local` | 重排后端：`local` 或 `api` |
+| `CORS_ALLOW_ORIGINS` | `http://127.0.0.1:18080,http://localhost:18080,http://127.0.0.1:8000,http://localhost:8000` | 逗号分隔的 CORS 白名单源（禁止通配符 `*`） |
+| `OPSAGENT_API_TOKEN` | 空 | 可选访问令牌；留空时本地开发开箱演示，**生产环境建议配置非空强随机令牌** |
+| `EMBEDDING_BACKEND` | `local` | 向量后端（当前版本仅支持 `local`；设为 `api` 等未实现后端将显式抛出 `ValueError`，禁止静默回退） |
+| `RERANK_BACKEND` | `local` | 重排后端（当前版本仅支持 `local`；设为 `api` 等未实现后端将显式抛出 `ValueError`，禁止静默回退） |
 | `RERANK_TIMEOUT_SEC` | `1.5` | 重排超时阈值（秒），超时自动降级回退 Hybrid RRF |
 | `MIN_EVIDENCE_SCORE` | `0.32` | 拒答门控最低证据置信度阈值 |
 | `MAX_CONTEXT_CHARS` | `4000` | RAG 与多轮上下文最大字符预算 |
@@ -62,7 +92,17 @@ Copy-Item .env.example .env
 | `MAX_TOKEN_BUDGET` | `24000` | Multi-Agent 单次运行最大 Token 预算 |
 | `LANGCHAIN_TRACING_V2` | `false` | 可选 LangSmith 追踪开关（无 Key 时保持关闭） |
 
-> 安全说明：`/health` 接口仅返回布尔状态与模型名（如 `live_available: true`、`llm_model: "qwen-plus"`），不暴露任何密钥文本。
+### 2.1 生产安全鉴权开启方式
+
+当配置了非空环境变量 `OPSAGENT_API_TOKEN` 后，以下受保护请求必须携带 `Authorization: Bearer <token>` 或 `X-API-Token: <token>`，否则返回 `401 Unauthorized`：
+
+- `POST /api/v1/agent/approvals/{approval_id}/decide`（高危审批恢复与执行）
+- `POST /api/v1/rag/ingest`（重建/刷新知识库索引）
+- 任意以 `mode=live` 发起的请求（`/api/v1/rag/query`、`/api/v1/rag/query/stream`、`/api/v1/agent/diagnose`、`/api/v1/agent/diagnose/stream`）
+
+> 安全说明：
+> 1. `/health` 接口仅返回布尔状态与模型名（如 `live_available: true`、`llm_model: "qwen-plus"`），不暴露任何密钥文本。
+> 2. SSE 流式接口的 `error` 事件统一输出脱敏错误码（`INTERNAL_ERROR` / `UPSTREAM_ERROR` / `UPSTREAM_TIMEOUT` / `THREAD_CONFLICT`）与错误类型，不透传服务端文件路径、SQL 或底层 SDK 原始报错文本。
 
 ---
 
@@ -81,15 +121,15 @@ Copy-Item .env.example .env
 | 方法 | 路径 | 请求体关键字段 | 响应说明 |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/v1/rag/ingest` | `variant` (`full`/`hybrid_rrf`/`naive_dense`), `force` (`bool`) | 重建/刷新索引，返回 `document_count`、`chunk_count`、`crosspage_table_chunks` |
-| `POST` | `/api/v1/rag/query` | `question`, `mode`, `variant`, `top_k` (`1-12`), `simulate_rerank_timeout`, `history` | 同步返回完整 `RAGAnswer`（含 `answer`、`citations`、`evidence`、`refused`、`degraded`、`confidence`、`trace_id`） |
-| `POST` | `/api/v1/rag/query/stream` | 同 `/api/v1/rag/query` | 返回 `text/event-stream`，按序推送：`intent` -> `retrieval` -> `rerank` -> `token`/`answer` -> `citation` -> `done`（异常时推送 `error`） |
+| `POST` | `/api/v1/rag/query` | `question`, `mode`, `variant`, `top_k` (`1-12`), `simulate_rerank_timeout`, `history`（最多 20 条，单条内容不超过 2000 字符） | 同步返回完整 `RAGAnswer`（含 `answer`、`citations`、`evidence`、`refused`、`degraded`、`confidence`、`trace_id`） |
+| `POST` | `/api/v1/rag/query/stream` | 同 `/api/v1/rag/query` | 返回 `text/event-stream`，按序推送：`intent` -> `retrieval` -> `rerank` -> `token`/`answer` -> `citation` -> `done`（异常时推送脱敏 `error`） |
 
 ### 3.3 Multi-Agent 与 HITL 审批接口（`/api/v1/agent`）
 
 | 方法 | 路径 | 请求体 / 查询参数 | 响应说明 |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/agent/diagnose` | `query`, `thread_id`, `mode`, `max_steps`, `max_tool_calls`, `max_token_budget` | 同步排障；触发高危操作时返回 `status="interrupted"` 及 `approval_id` / `approval_request` |
-| `POST` | `/api/v1/agent/diagnose/stream` | 同 `/api/v1/agent/diagnose` | 返回 `text/event-stream`，实时推送：`node_start` / `tool_call` / `node_end` / `hitl_interrupt` / `trace` / `done` |
+| `POST` | `/api/v1/agent/diagnose` | `query`, `thread_id`, `mode`, `max_steps`, `max_tool_calls`, `max_token_budget` | 同步排障；触发高危操作时返回 `status="interrupted"` 及 `approval_id` / `approval_request`；复用仍处于挂起/未决审批状态的 `thread_id` 返回 `409 Conflict` |
+| `POST` | `/api/v1/agent/diagnose/stream` | 同 `/api/v1/agent/diagnose` | 返回 `text/event-stream`，实时推送：`node_start` / `tool_call` / `node_end` / `hitl_interrupt` / `trace` / `done`；复用挂起 `thread_id` 返回 `409 Conflict` |
 | `POST` | `/api/v1/agent/approvals/{approval_id}/decide` | `thread_id`, `decision` (`approve`/`reject`), `operator`, `comment` | 恢复挂起 LangGraph 线程执行或中止；重复 `approve` 返回 `idempotent_replay=true` 且 `execution_count=1` |
 | `GET` | `/api/v1/agent/approvals` | `status`（可选：`PENDING`/`EXECUTED`/`REJECTED`）, `limit` | 查询 HITL 审批历史队列 |
 | `GET` | `/api/v1/agent/threads/{thread_id}` | 路径参数 `thread_id` | 查询 `SqliteSaver` 中持久化线程快照、中断载荷与关联审批单 |
@@ -133,9 +173,13 @@ Copy-Item .env.example .env
 ## 5. 测试与代码检查
 
 ```powershell
-# 运行全量测试套件（跨页解析、混合检索与护栏、MCP SQL 只读、HITL 幂等与熔断、FastAPI SSE E2E）
+# Windows (PowerShell)
+.venv\Scripts\python.exe -X utf8 -m ruff check .
 .venv\Scripts\python.exe -X utf8 -m pytest -v
+```
 
-# 代码静态检查（可选）
-.venv\Scripts\python.exe -X utf8 -m ruff check src tests eval
+```bash
+# Linux / macOS (Bash/Zsh)
+python -X utf8 -m ruff check .
+python -X utf8 -m pytest -v
 ```

@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
+import hmac
 from pathlib import Path
 from typing import Any
 
-from fastapi import Request
+from fastapi import Depends, HTTPException, Request
 
 from opsagent.config import Settings, get_settings
 from opsagent.mcp_servers.client_manager import MCPToolManager
 from opsagent.ops_agent.approval_store import ApprovalStore
-from opsagent.ops_agent.graph import OpsAgentRunner
+from opsagent.ops_agent.graph import OpsAgentRunner, ThreadConflictError
 from opsagent.rag_engine.pipeline import RAGPipeline, RAGVariant
 from opsagent.sandbox_seed import seed_all
 
@@ -128,8 +130,81 @@ class AppServices:
         if self._agent_runner is not None:
             self._agent_runner.close()
             self._agent_runner = None
+        for pipeline in self._rag_pipelines.values():
+            pipeline.close()
+        self._rag_pipelines.clear()
 
 
 def get_services(request: Request) -> AppServices:
     """FastAPI 路由依赖：从 app.state 获取当前 AppServices 实例。"""
     return request.app.state.services
+
+
+def _extract_api_token(request: Request) -> str:
+    """从 Authorization: Bearer <token> 或 X-API-Token 请求头提取访问令牌。"""
+    auth_header = (request.headers.get("authorization") or "").strip()
+    if auth_header.lower().startswith("bearer "):
+        return auth_header[7:].strip()
+    return (request.headers.get("x-api-token") or "").strip()
+
+
+def verify_api_token_if_configured(request: Request, services: AppServices) -> None:
+    """当环境变量配置了非空 OPSAGENT_API_TOKEN 时执行恒定时间令牌校验。"""
+    expected = (services.settings.opsagent_api_token or "").strip()
+    if not expected:
+        return
+    provided = _extract_api_token(request)
+    if not provided or not hmac.compare_digest(provided, expected):
+        raise HTTPException(
+            status_code=401,
+            detail="缺少或无效的 API 访问令牌（请提供 Authorization: Bearer <token> 或 X-API-Token）。",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
+def require_api_token(
+    request: Request,
+    services: AppServices = Depends(get_services),
+) -> None:
+    """FastAPI 依赖：保护高危审批、索引写入等受限端点（仅配置 OPSAGENT_API_TOKEN 时开启）。"""
+    verify_api_token_if_configured(request, services)
+
+
+def verify_live_mode_auth(
+    request: Request,
+    services: AppServices,
+    requested_mode: str | None,
+) -> None:
+    """当请求以 mode=live 运行且配置了 OPSAGENT_API_TOKEN 时，要求通过访问令牌校验。"""
+    effective_mode = requested_mode or services.settings.llm_mode
+    if effective_mode == "live":
+        verify_api_token_if_configured(request, services)
+
+
+def safe_sse_error_payload(exc: Exception) -> dict[str, str]:
+    """将服务端异常脱敏映射为安全 SSE 错误载荷（不泄露内部路径、SQL 或 SDK 原文）。"""
+    err_type = type(exc).__name__
+    if isinstance(exc, ThreadConflictError):
+        return {
+            "code": "THREAD_CONFLICT",
+            "error_type": err_type,
+            "error": "目标线程存在未决挂起审批，请先完成审批或更换新的 thread_id。",
+        }
+    if isinstance(exc, (TimeoutError, asyncio.TimeoutError)):
+        return {
+            "code": "UPSTREAM_TIMEOUT",
+            "error_type": err_type,
+            "error": "上游推理或检索服务响应超时，请稍后重试。",
+        }
+    mod_name = (type(exc).__module__ or "").lower()
+    if isinstance(exc, ConnectionError) or mod_name.startswith(("openai", "httpx", "httpcore")):
+        return {
+            "code": "UPSTREAM_ERROR",
+            "error_type": err_type,
+            "error": "上游模型服务调用失败，请检查模型服务状态或切换 replay 模式。",
+        }
+    return {
+        "code": "INTERNAL_ERROR",
+        "error_type": err_type,
+        "error": f"服务内部处理异常（{err_type}），详情请查阅服务端日志。",
+    }

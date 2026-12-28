@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import math
 import re
+import threading
 import time
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
-from typing import Callable
+import weakref
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FuturesTimeoutError
 
 import jieba
 import numpy as np
@@ -110,6 +114,13 @@ class LocalDenseEncoder:
         return np.vstack([self.encode_one(t) for t in texts])
 
 
+def _shutdown_executor_quietly(executor: ThreadPoolExecutor | None) -> None:
+    if executor is None:
+        return
+    with contextlib.suppress(Exception):
+        executor.shutdown(wait=False, cancel_futures=True)
+
+
 class HybridRetriever:
     """支持纯 Dense 基线、BM25+Dense+RRF 混合检索、以及带超时优雅降级的语义重排器。"""
 
@@ -119,10 +130,29 @@ class HybridRetriever:
         *,
         settings: Settings | None = None,
         custom_rerank_fn: Callable[[str, list[RetrievedChunk]], list[RetrievedChunk]] | None = None,
+        rerank_max_workers: int = 2,
     ) -> None:
         self.settings = settings or get_settings()
+        if (self.settings.embedding_backend or "").strip().lower() != "local":
+            raise ValueError(
+                f"HybridRetriever 当前仅支持 EMBEDDING_BACKEND='local'，不支持 '{self.settings.embedding_backend}'。"
+            )
+        if (self.settings.rerank_backend or "").strip().lower() != "local":
+            raise ValueError(
+                f"HybridRetriever 当前仅支持 RERANK_BACKEND='local'，不支持 '{self.settings.rerank_backend}'。"
+            )
         self.chunks = chunks
         self.custom_rerank_fn = custom_rerank_fn
+        self._rerank_max_workers = max(1, int(rerank_max_workers))
+        self._executor_lock = threading.Lock()
+        self._closed = False
+        self._rerank_executor: ThreadPoolExecutor | None = ThreadPoolExecutor(
+            max_workers=self._rerank_max_workers,
+            thread_name_prefix="opsagent-rerank",
+        )
+        self._finalizer = weakref.finalize(
+            self, _shutdown_executor_quietly, self._rerank_executor
+        )
 
         self._tokenized_corpus = [tokenize_for_bm25(f"{c.section} {c.content}") for c in chunks]
         self._bm25 = BM25Okapi(self._tokenized_corpus) if chunks else None
@@ -131,6 +161,36 @@ class HybridRetriever:
         dense_texts = [f"{c.section}\n{c.content}" for c in chunks]
         self._encoder.fit(dense_texts)
         self._dense_matrix = self._encoder.encode_batch(dense_texts)
+
+    def _get_rerank_executor(self) -> ThreadPoolExecutor:
+        """获取或按需重建实例级复用线程池，避免每次查询新建线程池造成泄漏。"""
+        with self._executor_lock:
+            if self._rerank_executor is None or self._closed:
+                self._rerank_executor = ThreadPoolExecutor(
+                    max_workers=self._rerank_max_workers,
+                    thread_name_prefix="opsagent-rerank",
+                )
+                self._closed = False
+                self._finalizer = weakref.finalize(
+                    self, _shutdown_executor_quietly, self._rerank_executor
+                )
+            return self._rerank_executor
+
+    def close(self) -> None:
+        """显式回收实例级重排线程池。"""
+        with self._executor_lock:
+            if self._rerank_executor is not None:
+                _shutdown_executor_quietly(self._rerank_executor)
+                self._rerank_executor = None
+            self._closed = True
+            if self._finalizer.alive:
+                self._finalizer.detach()
+
+    def __enter__(self) -> HybridRetriever:
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        self.close()
 
     def search_dense_only(self, query: str, top_k: int = 5) -> list[RetrievedChunk]:
         """仅使用 Dense 向量余弦相似度召回（Baseline 1）。"""
@@ -306,19 +366,16 @@ class HybridRetriever:
                 selected.extend(overflow[: top_k - len(selected)])
             return [r.model_copy(update={"rank": i}) for i, r in enumerate(selected[:top_k], start=1)]
 
-        executor = ThreadPoolExecutor(max_workers=1)
+        executor = self._get_rerank_executor()
         future = executor.submit(_run)
         try:
             reranked = future.result(timeout=max(0.01, eff_timeout))
-            executor.shutdown(wait=False)
             return reranked, False, None
         except FuturesTimeoutError:
             future.cancel()
-            executor.shutdown(wait=False, cancel_futures=True)
             degraded_list = self._fallback_to_rrf(candidates, top_k=top_k)
             return degraded_list, True, f"rerank_timeout_after_{eff_timeout:.2f}s"
         except Exception as exc:  # noqa: BLE001
-            executor.shutdown(wait=False, cancel_futures=True)
             degraded_list = self._fallback_to_rrf(candidates, top_k=top_k)
             return degraded_list, True, f"rerank_error:{type(exc).__name__}"
 

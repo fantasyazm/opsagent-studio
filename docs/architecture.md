@@ -52,10 +52,10 @@ flowchart LR
 
 ### 2.2 多路召回、重排降级与防幻觉护栏
 
-1. **意图路由与查询改写**：`guardrails.py` 按 `table_spec` / `fact_param` / `multihop_sop` 分类并结合滑窗历史压缩生成改写 Query，限制上下文总字符数不超过 `MAX_CONTEXT_CHARS`（默认 `4000`）。
+1. **意图路由与查询改写**：`guardrails.py` 将查询路由至 4 类意图枚举（`out_of_scope` / `table_spec` / `troubleshooting` / `runbook_lookup`），并结合滑窗历史压缩生成改写 Query，限制上下文总字符数不超过 `MAX_CONTEXT_CHARS`（默认 `4000`）。
 2. **混合检索与 RRF 融合**：`BM25`（基于 `jieba` 分词与运维错误码正则保留）与 `Dense` 向量召回通过倒数排名融合（`RRF`，默认 `k=60`）汇聚候选。
-3. **Rerank 超时降级**：重排阶段受 `RERANK_TIMEOUT_SEC`（默认 `1.5s`）约束，超时或异常时自动回退至 Hybrid RRF 排序，并在响应与前端状态栏输出 `degraded=True` 与降级原因。
-4. **拒答门控与 Citation 校验**：当最高证据相关性低于 `MIN_EVIDENCE_SCORE`（默认 `0.32`）或命中知识库未收录的外部中间件/不存在错误码时，直接触发拒答（`refused=True`）；非拒答回答必须通过 Citation 真实性校验，剔除幻觉引用 ID。
+3. **Rerank 超时降级与线程池复用**：重排阶段受 `RERANK_TIMEOUT_SEC`（默认 `1.5s`）约束，使用 `HybridRetriever` 实例级复用固定大小线程池（带 `close()` 生命周期回收），超时或异常时自动回退至 Hybrid RRF 排序，并在响应与前端状态栏输出 `degraded=True` 与降级原因。
+4. **拒答门控与 Citation 校验**：当最高证据相关性低于 `MIN_EVIDENCE_SCORE`（默认 `0.32`）、命中知识库未收录的外部中间件、不存在的 3~5 位错误码（`ERR[-_]\d{3,5}`）或召回上下文未命中的特定技术配置参数/命令标识符时，直接触发拒答（`refused=True`）；非拒答回答必须通过 Citation 真实性校验，剔除幻觉引用 ID。
 
 ---
 
@@ -70,10 +70,10 @@ flowchart LR
 | `ops-probe` | `probe_service_status` / `execute_remediation_action` | 服务健康探活；高危变更执行强制校验 `approval_id` 状态机，未经人工审批拒绝执行 |
 | `ops-kb` | `query_runbook_rag` | 桥接内部混合 RAG 引擎，向 Agent 提供带 Citation 的 Runbook 与复盘依据 |
 
-### `ops-sql` 双层只读防注入机制
+### `ops-sql` 纵深只读防注入机制
 
-1. **AST 静态拦截**：使用 `sqlglot.parse` 解析 SQL，拦截多语句分号拼接（如 `SELECT ...; DROP TABLE ...`）、非 `SELECT` 语句（`INSERT`/`UPDATE`/`DELETE`/`DROP`/`ALTER`/`PRAGMA`/`ATTACH`）、以及越权系统表（`sqlite_master` 等），拦截事件直接写入 `security_blocks` 与 Trace Span（`error_type=SQLGuardrailBlocked`）。
-2. **连接层只读隔离**：即便查询通过 AST 校验，底层连接仍通过只读 URI（`file:...?mode=ro`）打开，从数据库引擎层杜绝写操作。
+1. **AST 静态白名单拦截**：使用 `sqlglot.parse` 解析 SQL，仅允许单条 `SELECT`/`UNION`；强制 `exp.Table.this` 为非空 `exp.Identifier`（阻断 `pragma_database_list()` / `pragma_table_info()` 等表值函数绕过）；阻断多语句分号拼接、写操作/DDL/PRAGMA/ATTACH、`WITH RECURSIVE` 递归 CTE、危险函数（`load_extension`/`randomblob`/`zeroblob`）以及 `sqlite_*` 系统表，拦截事件直接写入 `security_blocks` 与 Trace Span（`error_type=SQLGuardrailBlocked`）。
+2. **连接层 Authorizer + 步数上限 + 只读 URI**：底层 SQLite 连接以只读 URI（`file:...?mode=ro`）叠加 `PRAGMA query_only = ON` 打开，并挂载 `set_authorizer` 严格白名单（仅放行 `SQLITE_SELECT`、允许业务表的 `SQLITE_READ` 与只读标量/聚合函数，拒绝 `SQLITE_PRAGMA`、`SQLITE_RECURSIVE` 及任何写操作）与 `set_progress_handler` VM 步数上限防止慢查询 DoS。
 
 ---
 
@@ -113,10 +113,11 @@ stateDiagram-v2
 1. 当 `remediation_planner` 判定修复动作为 `HIGH` 风险（例如网关路由回滚、重启实例、清理缓存）时，`supervisor` 路由至 `approval_gate`。
 2. `approval_gate` 先向 `ApprovalStore`（`data/runtime/ops_approvals.db`）写入 `PENDING` 审批单（`execution_count = 0`），再调用 LangGraph 官方 `interrupt(payload)` 挂起图执行，并将完整线程状态持久化至 `SqliteSaver`（`data/runtime/ops_checkpoints.db`）。
 3. 运维人员通过 `POST /api/v1/agent/approvals/{approval_id}/decide` 提交 `approve` 或 `reject` 后，`OpsAgentRunner.resume_approval` 以 `Command(resume=...)` 唤醒挂起线程（支持服务重启后跨实例恢复）。
-4. 审批状态机采用 SQLite 原子更新：
-   - 首次 `approve`：`PENDING -> EXECUTED`，`execution_count` 置为 `1`，`idempotent_replay=False`；
+4. 审批状态机采用 SQLite 原子更新，幂等键由 `thread_id | action | target_service | canonical_json(params)` 哈希计算避免跨服务碰撞：
+   - 首次 `approve`：`PENDING -> APPROVED -> EXECUTED`，`execution_count` 置为 `1`，`idempotent_replay=False`；
    - 重复 `approve`：命中已 `EXECUTED` 短路保护，直接返回原执行结果，`execution_count` 保持为 `1`，`idempotent_replay=True`，绝不二次执行副作用动作；
-   - 已 `REJECTED` 审批单禁止再次 `approve`（返回 `400` 校验错误）。
+   - 不可逆约束：`reject()` 强制校验 `status = 'PENDING'`，禁止将 `APPROVED` 或 `EXECUTED` 审批单逆转为 `REJECTED`；已 `REJECTED` 审批单禁止再次 `approve`（返回 `400` 校验错误）；
+   - 挂起线程冲突防护：对处于挂起中断或存在未决 `PENDING` 审批单的 `thread_id` 发起新的 `diagnose` / `stream_diagnose` 时，拒绝覆盖并返回 `409 Conflict`。
 
 ---
 

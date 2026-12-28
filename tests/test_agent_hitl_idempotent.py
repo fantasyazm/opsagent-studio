@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import time
 from pathlib import Path
 
 import pytest
@@ -9,8 +11,8 @@ import pytest
 from opsagent.config import Settings
 from opsagent.mcp_servers.client_manager import MCPToolManager
 from opsagent.mcp_servers.probe_server import execute_remediation_action_impl
-from opsagent.ops_agent.approval_store import ApprovalStore
-from opsagent.ops_agent.graph import OpsAgentRunner
+from opsagent.ops_agent.approval_store import ApprovalStore, compute_approval_id
+from opsagent.ops_agent.graph import OpsAgentRunner, ThreadConflictError
 from opsagent.sandbox_seed import seed_all
 
 
@@ -247,3 +249,121 @@ async def test_stream_diagnose_emits_structured_sse_events(tmp_path: Path) -> No
         assert hitl_payload is not None
         assert hitl_payload["action"] == "scale_replicas"
         assert hitl_payload["approval_id"]
+
+
+def test_approval_state_machine_irreversible_and_cross_service_idempotency(tmp_path: Path) -> None:
+    """验证 M-1：APPROVED/EXECUTED 禁止逆转为 REJECTED；跨服务审批幂等键严格隔离。"""
+    store = ApprovalStore(db_path=tmp_path / "appr_m1.db")
+
+    # 1) 跨服务幂等键隔离（相同 thread_id/action/params 但不同 target_service）
+    aid_a = compute_approval_id("thr_x", "restart_service", {"strategy": "rolling"}, target_service="order-service")
+    aid_b = compute_approval_id("thr_x", "restart_service", {"strategy": "rolling"}, target_service="api-gateway")
+    assert aid_a != aid_b
+
+    rec_a = store.create_or_get_pending(
+        thread_id="thr_x",
+        action="restart_service",
+        target_service="order-service",
+        params={"strategy": "rolling"},
+        reason="重启 order-service",
+    )
+    rec_b = store.create_or_get_pending(
+        thread_id="thr_x",
+        action="restart_service",
+        target_service="api-gateway",
+        params={"strategy": "rolling"},
+        reason="重启 api-gateway",
+    )
+    assert rec_a["approval_id"] != rec_b["approval_id"]
+
+    # 2) APPROVED -> REJECTED 禁止逆转
+    store.approve(rec_a["approval_id"], operator="sre-1", comment="同意")
+    with pytest.raises(ValueError, match="APPROVED"):
+        store.reject(rec_a["approval_id"], operator="sre-2", comment="反悔")
+    assert store.get(rec_a["approval_id"])["status"] == "APPROVED"
+
+    # 3) EXECUTED -> REJECTED 禁止逆转
+    store.execute_idempotent(rec_a["approval_id"], lambda _r: {"ok": True})
+    with pytest.raises(ValueError, match="EXECUTED"):
+        store.reject(rec_a["approval_id"], operator="sre-2", comment="执行后反悔")
+    assert store.get(rec_a["approval_id"])["status"] == "EXECUTED"
+
+
+@pytest.mark.asyncio
+async def test_interrupted_thread_reuse_raises_conflict_and_preserves_pending(tmp_path: Path) -> None:
+    """验证 M-1：挂起线程复用必须抛出 ThreadConflictError，防止覆写 Checkpointer 遗留孤儿 PENDING 单。"""
+    ckpt_db = tmp_path / "ckpt_conflict.db"
+    appr_db = tmp_path / "appr_conflict.db"
+    tid = "thr_conflict_01"
+
+    with OpsAgentRunner(db_path=ckpt_db, approval_db_path=appr_db, persist_traces=False) as runner:
+        res = runner.diagnose(
+            "api-gateway 发布后报 502 与 ERR-1005，请立即回滚版本。",
+            thread_id=tid,
+        )
+        assert res["status"] == "interrupted"
+        aid = res["approval_id"]
+
+        # 同步 diagnose 复用挂起线程 -> ThreadConflictError
+        with pytest.raises(ThreadConflictError):
+            runner.diagnose("order-service 报 ERR-2001，仅诊断。", thread_id=tid)
+
+        # 异步 stream_diagnose 复用挂起线程 -> ThreadConflictError
+        with pytest.raises(ThreadConflictError):
+            async for _ in runner.stream_diagnose("order-service 报 ERR-2001，仅诊断。", thread_id=tid):
+                pass
+
+        # 原 PENDING 审批单未被覆盖，仍可正常恢复执行
+        resumed = runner.resume_approval(tid, aid, "approve", operator="sre-oncall")
+        assert resumed["approval_status"] == "EXECUTED"
+        assert resumed["execution_count"] == 1
+
+
+@pytest.mark.asyncio
+async def test_stream_diagnose_does_not_block_event_loop(tmp_path: Path) -> None:
+    """验证 M-5：stream_diagnose 通过后台线程卸载图执行，期间事件循环心跳不被阻塞。"""
+    store = ApprovalStore(db_path=tmp_path / "appr_async.db")
+    mgr = MCPToolManager(approval_store=store)
+
+    def _slow_logs(_args: dict) -> dict:
+        time.sleep(0.18)
+        return {
+            "ok": True,
+            "total_matched": 3,
+            "error_code_counts": {"ERR-5001": 3},
+            "top_error_codes": [{"error_code": "ERR-5001", "count": 3}],
+            "p95_latency_ms": 120.0,
+            "entries": [],
+        }
+
+    mgr.register_override("search_logs", _slow_logs)
+
+    with OpsAgentRunner(
+        db_path=tmp_path / "ckpt_async.db",
+        approval_db_path=tmp_path / "appr_async.db",
+        tool_manager=mgr,
+        persist_traces=False,
+    ) as runner:
+        ticks = 0
+        done_flag = False
+
+        async def _heartbeat() -> None:
+            nonlocal ticks
+            while not done_flag:
+                ticks += 1
+                await asyncio.sleep(0.02)
+
+        hb_task = asyncio.create_task(_heartbeat())
+        try:
+            events: list[str] = []
+            async for evt in runner.stream_diagnose(
+                "report-worker 报 ERR-5001，请仅诊断。",
+                thread_id="thr_nonblock_01",
+            ):
+                events.append(evt["event"])
+            assert events[-1] == "done"
+        finally:
+            done_flag = True
+            await hb_task
+
+        assert ticks >= 4, f"事件循环疑似被阻塞，心跳仅推进 {ticks} 次"

@@ -35,6 +35,64 @@ UNSUPPORTED_TECH_TERMS = (
     "sap", "salesforce", "wechat", "alipay", "windows server", "active directory",
 )
 
+# 精确错误码正则（覆盖 3~5 位错误码，拦截 ERR-999 / ERR-9999 / ERR-12345 等未定义错误码）
+EXPLICIT_ERR_CODE_RE = re.compile(r"\bERR[-_]\d{3,5}\b", flags=re.IGNORECASE)
+
+# 查询中显式出现的特定技术配置参数/命令标识符正则
+SNAKE_CASE_PARAM_RE = re.compile(r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b")
+CAMEL_CASE_PARAM_RE = re.compile(r"\b[a-z][a-z0-9]{1,}[A-Z][A-Za-z0-9]{2,}\b")
+DOTTED_PARAM_RE = re.compile(r"\b[a-zA-Z][a-zA-Z0-9_-]*(?:\.[a-zA-Z][a-zA-Z0-9_-]*)+\b")
+
+# 特定运维/数据库/缓存命令词（仅当在查询中显式以独立英文词出现且知识库未命中时拒答）
+SPECIFIC_COMMAND_KEYWORDS: frozenset[str] = frozenset(
+    {
+        "MIGRATE",
+        "FLUSHALL",
+        "FLUSHDB",
+        "BGSAVE",
+        "BGREWRITEAOF",
+        "SLAVEOF",
+        "REPLICAOF",
+        "EVALSHA",
+        "SWAPDB",
+        "RESTORE",
+        "DUMP",
+        "PFADD",
+        "XGROUP",
+        "VACUUM",
+        "REINDEX",
+        "CLUSTER",
+        "EXPLAIN",
+        "SHUTDOWN",
+    }
+)
+
+
+def extract_specific_tech_identifiers(query: str) -> list[str]:
+    """从查询中抽取显式技术配置参数名（snake_case / camelCase / dotted）与特定命令标识符。"""
+    found: list[str] = []
+    seen: set[str] = set()
+
+    def _add(tok: str) -> None:
+        key = tok.lower()
+        if key not in seen:
+            seen.add(key)
+            found.append(tok)
+
+    for m in DOTTED_PARAM_RE.findall(query):
+        # 排除版本号（如 v2.14.0）或纯数字小数
+        if re.fullmatch(r"v?\d+(?:\.\d+)+", m, flags=re.IGNORECASE):
+            continue
+        _add(m)
+    for m in SNAKE_CASE_PARAM_RE.findall(query):
+        _add(m)
+    for m in CAMEL_CASE_PARAM_RE.findall(query):
+        _add(m)
+    for m in re.findall(r"\b[A-Z][A-Z0-9_]{3,}\b", query):
+        if m in SPECIFIC_COMMAND_KEYWORDS:
+            _add(m)
+    return found
+
 
 def classify_intent(query: str) -> str:
     """将用户问题路由至 4 类意图：`out_of_scope` / `table_spec` / `troubleshooting` / `runbook_lookup`。"""
@@ -116,9 +174,10 @@ def rewrite_query(
                     expansions.append(msg["content"][:40])
                 break
 
-    # 2) 仅当问题中不含明确 ERR-xxxx 错误码且不含长英文参数名时，做轻量领域同义词扩展，避免冲淡精准词
+    # 2) 仅当问题中不含明确 ERR-xxx 错误码且不含长英文参数名时，做轻量领域同义词扩展，避免冲淡精准词
     has_explicit_identifier = bool(
-        re.search(r"ERR[-_]\d{4}|[A-Za-z_]{5,}\.[A-Za-z_]{2,}|[a-z]+_[a-z]+", base)
+        EXPLICIT_ERR_CODE_RE.search(base)
+        or re.search(r"[A-Za-z_]{5,}\.[A-Za-z_]{2,}|[a-z]+_[a-z]+", base)
     )
     if not has_explicit_identifier:
         for triggers, add_terms in QUERY_EXPANSION_RULES:
@@ -164,13 +223,25 @@ def should_refuse(
     if top_score < min_evidence_score:
         return True, f"最高证据相关性得分 {top_score:.3f} 低于安全阈值 {min_evidence_score:.2f}。"
 
-    # 精确错误码/参数存在性硬校验：若用户问了一个具体 ERR-xxxx 代码，但召回上下文里根本没有该代码，必须拒答
-    explicit_err_codes = re.findall(r"ERR[-_]\d{4}", query, flags=re.IGNORECASE)
+    # 精确错误码存在性硬校验：支持 3~5 位错误码（如 ERR-999 / ERR-9999），召回上下文未命中必须拒答
+    joined_top = "\n".join(
+        f"{r.chunk.section}\n{r.chunk.content}\n{r.chunk.parent_content}"
+        for r in retrieved[:5]
+    ).lower()
+    explicit_err_codes = EXPLICIT_ERR_CODE_RE.findall(query)
     if explicit_err_codes:
-        joined_top = "\n".join(r.chunk.parent_content.lower() for r in retrieved[:3])
         for code in explicit_err_codes:
-            if code.lower() not in joined_top:
+            pattern = rf"(?<![a-z0-9]){re.escape(code.lower())}(?![a-z0-9])"
+            if not re.search(pattern, joined_top):
                 return True, f"知识库中未定义错误码 `{code.upper()}`，拒绝编造解释。"
+
+    # 特定技术配置参数/命令标识符召回命中校验：避免对未收录参数或命令强行套用邻近文档编答
+    specific_idents = extract_specific_tech_identifiers(query)
+    if specific_idents:
+        for ident in specific_idents:
+            pattern = rf"(?<![a-z0-9_]){re.escape(ident.lower())}(?![a-z0-9_])"
+            if not re.search(pattern, joined_top):
+                return True, f"知识库未收录特定配置参数或命令 `{ident}` 的相关规范，拒绝无据推测。"
 
     # 关键技术实词交叉支撑校验（防止无关运维问题靠泛词混过阈值）
     q_tokens = [t for t in tokenize_for_bm25(query) if len(t) >= 2]

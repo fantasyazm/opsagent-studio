@@ -128,7 +128,7 @@ class DeterministicReplayEngine:
                         formatted_rows: list[str] = []
                         for _, row in best_rows[:3]:
                             if looks_like_header and len(header) == len(row):
-                                pairs = [f"{h}={v}" for h, v in zip(header, row) if v]
+                                pairs = [f"{h}={v}" for h, v in zip(header, row, strict=True) if v]
                                 formatted_rows.append("；".join(pairs))
                             else:
                                 formatted_rows.append(" | ".join(row))

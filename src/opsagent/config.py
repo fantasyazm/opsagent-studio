@@ -2,25 +2,59 @@
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import Field, computed_field
+from pydantic import Field, computed_field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_CORS_ALLOW_ORIGINS = (
+    "http://127.0.0.1:18080,http://localhost:18080,"
+    "http://127.0.0.1:8000,http://localhost:8000"
+)
 DASHSCOPE_COMPAT_BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+
+
+def resolve_project_root(override: str | Path | None = None) -> Path:
+    """解析项目根目录：优先 OPSAGENT_PROJECT_ROOT，其次源码仓库根，最后回退 CWD。"""
+    if override is not None and str(override).strip():
+        return Path(str(override).strip()).expanduser().resolve()
+    env_root = os.getenv("OPSAGENT_PROJECT_ROOT", "").strip()
+    if env_root:
+        return Path(env_root).expanduser().resolve()
+    candidate = Path(__file__).resolve().parents[2]
+    if (candidate / "data").exists() or (candidate / "pyproject.toml").exists():
+        return candidate
+    return Path.cwd().resolve()
+
+
+PROJECT_ROOT = resolve_project_root()
 
 
 class Settings(BaseSettings):
     """OpsAgent Studio 统一配置。"""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(PROJECT_ROOT / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
+        populate_by_name=True,
     )
+
+    def __init__(self, **values: Any) -> None:
+        if "_env_file" not in values:
+            explicit_root = (
+                values.get("OPSAGENT_PROJECT_ROOT")
+                or values.get("project_root_override")
+            )
+            root = resolve_project_root(explicit_root)
+            values["_env_file"] = str(root / ".env")
+        super().__init__(**values)
+
+    # 项目根目录覆盖（支持跨 CWD / 非可编辑安装运行）
+    project_root_override: str = Field(default="", alias="OPSAGENT_PROJECT_ROOT")
 
     # 运行模式与大模型配置
     llm_mode: Literal["replay", "live"] = Field(default="replay", alias="LLM_MODE")
@@ -35,10 +69,17 @@ class Settings(BaseSettings):
     llm_timeout_sec: float = Field(default=30.0, alias="LLM_TIMEOUT_SEC")
     llm_max_retries: int = Field(default=2, alias="LLM_MAX_RETRIES")
 
-    # 向量与重排配置
-    embedding_backend: Literal["local", "api"] = Field(default="local", alias="EMBEDDING_BACKEND")
+    # API 安全与跨域配置
+    cors_allow_origins: str = Field(
+        default=DEFAULT_CORS_ALLOW_ORIGINS,
+        alias="CORS_ALLOW_ORIGINS",
+    )
+    opsagent_api_token: str = Field(default="", alias="OPSAGENT_API_TOKEN")
+
+    # 向量与重排配置（当前仅支持 local；设为非 local 时显式报错，禁止静默回退）
+    embedding_backend: str = Field(default="local", alias="EMBEDDING_BACKEND")
     embedding_model: str = Field(default="text-embedding-v3", alias="EMBEDDING_MODEL")
-    rerank_backend: Literal["local", "api"] = Field(default="local", alias="RERANK_BACKEND")
+    rerank_backend: str = Field(default="local", alias="RERANK_BACKEND")
     rerank_timeout_sec: float = Field(default=1.5, alias="RERANK_TIMEOUT_SEC")
 
     # RAG 护栏与上下文预算
@@ -61,15 +102,38 @@ class Settings(BaseSettings):
     reports_rel_dir: str = Field(default="reports", alias="REPORTS_REL_DIR")
     docs_rel_dir: str = Field(default="docs", alias="DOCS_REL_DIR")
 
+    @model_validator(mode="after")
+    def _validate_supported_backends(self) -> Settings:
+        emb = (self.embedding_backend or "").strip().lower()
+        rr = (self.rerank_backend or "").strip().lower()
+        if emb != "local":
+            raise ValueError(
+                f"当前版本 EMBEDDING_BACKEND 仅支持 'local'（本地确定性向量编码），"
+                f"不支持 '{self.embedding_backend}'（禁止静默回退，请将其设为 'local'）。"
+            )
+        if rr != "local":
+            raise ValueError(
+                f"当前版本 RERANK_BACKEND 仅支持 'local'（本地跨交互重排 + 超时降级 RRF），"
+                f"不支持 '{self.rerank_backend}'（禁止静默回退，请将其设为 'local'）。"
+            )
+        self.embedding_backend = emb
+        self.rerank_backend = rr
+        return self
+
+    def cors_origins_list(self) -> list[str]:
+        """解析逗号分隔的 CORS 白名单源列表。"""
+        origins = [o.strip() for o in (self.cors_allow_origins or "").split(",") if o.strip()]
+        return origins or [o.strip() for o in DEFAULT_CORS_ALLOW_ORIGINS.split(",")]
+
     @computed_field
     @property
     def project_root(self) -> Path:
-        return PROJECT_ROOT
+        return resolve_project_root(self.project_root_override or None)
 
     @computed_field
     @property
     def data_dir(self) -> Path:
-        return PROJECT_ROOT / self.data_rel_dir
+        return self.project_root / self.data_rel_dir
 
     @computed_field
     @property
@@ -119,12 +183,12 @@ class Settings(BaseSettings):
     @computed_field
     @property
     def reports_dir(self) -> Path:
-        return PROJECT_ROOT / self.reports_rel_dir
+        return self.project_root / self.reports_rel_dir
 
     @computed_field
     @property
     def docs_dir(self) -> Path:
-        return PROJECT_ROOT / self.docs_rel_dir
+        return self.project_root / self.docs_rel_dir
 
     def effective_api_key(self) -> str:
         """返回生效的 API Key：优先 OPENAI_API_KEY，缺省时兼容 DASHSCOPE_API_KEY。"""

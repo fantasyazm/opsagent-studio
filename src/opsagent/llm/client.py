@@ -175,7 +175,7 @@ class LLMClient:
         raise RuntimeError(f"主备模型调用均失败: {last_error}") from last_error
 
     async def embed_texts(self, texts: list[str]) -> list[list[float]]:
-        """调用 OpenAI/DashScope 兼容 Embedding API（仅 EMBEDDING_BACKEND=api 时启用）。"""
+        """预留 OpenAI/DashScope 兼容 Embedding API 封装（当前版本检索后端仅支持 EMBEDDING_BACKEND=local）。"""
         client = self._get_client()
         resp = await asyncio.wait_for(
             client.embeddings.create(

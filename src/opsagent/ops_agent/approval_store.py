@@ -5,7 +5,7 @@
     PENDING -> REJECTED
 
 幂等键：
-    approval_id = sha256(f"{thread_id}|{action}|{canonical_json(params)}")[:16]
+    approval_id = sha256(f"{thread_id}|{action}|{target_service}|{canonical_json(params)}")[:16]
 """
 
 from __future__ import annotations
@@ -13,9 +13,10 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from opsagent.config import Settings, get_settings
 
@@ -25,9 +26,18 @@ def canonical_json(data: dict[str, Any] | None) -> str:
     return json.dumps(data or {}, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
-def compute_approval_id(thread_id: str, action: str, params: dict[str, Any] | None = None) -> str:
-    """按 thread_id + action + canonical_json(params) 生成 16 位确定性审批幂等 ID。"""
-    raw = f"{thread_id}|{action}|{canonical_json(params)}"
+def compute_approval_id(
+    thread_id: str,
+    action: str,
+    params: dict[str, Any] | None = None,
+    *,
+    target_service: str = "",
+) -> str:
+    """按 thread_id + 规范化 action + target_service + canonical_json(params) 生成 16 位确定性幂等 ID。"""
+    norm_thread = thread_id.strip()
+    norm_action = action.strip().lower()
+    norm_service = target_service.strip().lower()
+    raw = f"{norm_thread}|{norm_action}|{norm_service}|{canonical_json(params)}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
@@ -120,7 +130,12 @@ class ApprovalStore:
     ) -> dict[str, Any]:
         """创建审批单（若幂等键已存在则直接返回现有审批记录）。"""
         normalized_params = dict(params or {})
-        approval_id = compute_approval_id(thread_id, action, normalized_params)
+        approval_id = compute_approval_id(
+            thread_id,
+            action,
+            normalized_params,
+            target_service=target_service,
+        )
         now = _utc_now()
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
@@ -174,6 +189,15 @@ class ApprovalStore:
             ).fetchall()
             return [self._row_to_dict(r) for r in rows]
 
+    def get_pending_by_thread(self, thread_id: str) -> dict[str, Any] | None:
+        """查询指定线程下是否存在未决 PENDING 审批单。"""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM approvals WHERE thread_id = ? AND status = 'PENDING' ORDER BY created_at DESC LIMIT 1",
+                (thread_id,),
+            ).fetchone()
+            return self._row_to_dict(row) if row is not None else None
+
     def list_all(self, *, status: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
         with self._connect() as conn:
             if status:
@@ -222,7 +246,7 @@ class ApprovalStore:
                 return rec
 
             now = _utc_now()
-            conn.execute(
+            cur = conn.execute(
                 """
                 UPDATE approvals
                 SET status = 'APPROVED', operator = ?, comment = ?, decided_at = ?
@@ -230,6 +254,9 @@ class ApprovalStore:
                 """,
                 (operator, comment, now, approval_id),
             )
+            if cur.rowcount != 1:
+                conn.rollback()
+                raise ValueError(f"审批单 {approval_id} 状态已变更，无法从 PENDING 流转至 APPROVED。")
             updated = conn.execute(
                 "SELECT * FROM approvals WHERE approval_id = ?",
                 (approval_id,),
@@ -247,7 +274,7 @@ class ApprovalStore:
         operator: str = "ops-admin",
         comment: str = "",
     ) -> dict[str, Any]:
-        """拒绝审批：PENDING -> REJECTED；已 EXECUTED 不允许回退为 REJECTED。"""
+        """拒绝审批：严格仅允许 PENDING -> REJECTED；禁止将 APPROVED 或 EXECUTED 逆转为 REJECTED。"""
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             row = conn.execute(
@@ -259,24 +286,29 @@ class ApprovalStore:
                 raise KeyError(f"未找到审批单: {approval_id}")
 
             status = row["status"]
-            if status == "EXECUTED":
-                conn.rollback()
-                raise ValueError(f"审批单 {approval_id} 已执行完毕（EXECUTED），不允许拒绝。")
             if status == "REJECTED":
                 conn.commit()
                 rec = self._row_to_dict(row)
                 rec["idempotent_replay"] = True
                 return rec
+            if status != "PENDING":
+                conn.rollback()
+                raise ValueError(
+                    f"审批单 {approval_id} 当前状态为 {status}，仅 PENDING 状态允许拒绝（禁止逆转 {status} -> REJECTED）。"
+                )
 
             now = _utc_now()
-            conn.execute(
+            cur = conn.execute(
                 """
                 UPDATE approvals
                 SET status = 'REJECTED', operator = ?, comment = ?, decided_at = ?
-                WHERE approval_id = ?
+                WHERE approval_id = ? AND status = 'PENDING'
                 """,
                 (operator, comment, now, approval_id),
             )
+            if cur.rowcount != 1:
+                conn.rollback()
+                raise ValueError(f"审批单 {approval_id} 状态已变更，无法从 PENDING 流转至 REJECTED。")
             updated = conn.execute(
                 "SELECT * FROM approvals WHERE approval_id = ?",
                 (approval_id,),

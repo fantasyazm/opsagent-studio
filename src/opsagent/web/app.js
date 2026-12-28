@@ -28,7 +28,8 @@
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   function pct(val) {
@@ -292,23 +293,37 @@
     list.appendChild(details);
   }
 
+  function hitlStatusBadgeClass(status) {
+    if (status === "EXECUTED") return "badge-success";
+    if (status === "REJECTED") return "badge-danger";
+    if (status === "APPROVED") return "badge-info";
+    return "badge-warn";
+  }
+
   function showHitlCard(payload) {
     state.currentHitl = payload;
+    const statusText = payload.status || "PENDING";
     $("#hitlCard").classList.remove("hidden");
     $("#hitlApprovalId").textContent = `approval_id: ${payload.approval_id}`;
     $("#hitlDetails").innerHTML = `
       <div class="hitl-kv"><strong>高危动作 (ACTION)</strong><code>${esc(payload.action)}</code></div>
       <div class="hitl-kv"><strong>目标服务 (SERVICE)</strong><code>${esc(payload.target_service || payload.service)}</code></div>
-      <div class="hitl-kv"><strong>风险级别 / 状态</strong><span class="badge badge-danger">${esc(payload.risk_level || "HIGH")}</span> <span class="badge badge-warn">${esc(payload.status || "PENDING")}</span></div>
+      <div class="hitl-kv"><strong>风险级别 / 状态</strong><span class="badge badge-danger">${esc(payload.risk_level || "HIGH")}</span> <span id="hitlStatusBadge" class="badge ${hitlStatusBadgeClass(statusText)}">${esc(statusText)}</span></div>
       <div class="hitl-kv"><strong>关联线程 (THREAD)</strong><code>${esc(payload.thread_id)}</code></div>
       <div class="hitl-kv" style="grid-column: 1 / -1;"><strong>变更参数</strong><code>${esc(JSON.stringify(payload.params || payload.args || {}))}</code></div>
       <div class="hitl-kv" style="grid-column: 1 / -1;"><strong>风险说明</strong><span>${esc(payload.reason)}</span></div>
     `;
-    setStepState("approval_gate", "interrupted");
-    const isPending = (payload.status || "PENDING") === "PENDING";
+    if (statusText === "EXECUTED") {
+      setStepState("approval_gate", "done");
+    } else if (statusText === "REJECTED") {
+      setStepState("approval_gate", "blocked");
+    } else {
+      setStepState("approval_gate", "interrupted");
+    }
+    const isPending = statusText === "PENDING";
     $("#btnHitlApprove").disabled = !isPending;
     $("#btnHitlReject").disabled = !isPending;
-    $("#btnHitlReplay").classList.toggle("hidden", payload.status !== "EXECUTED");
+    $("#btnHitlReplay").classList.toggle("hidden", statusText !== "EXECUTED");
   }
 
   function renderAgentReport(data) {
@@ -462,6 +477,15 @@
         </div>
         <pre class="code-block">${esc(JSON.stringify(data.execution_result || data, null, 2))}</pre>
       `;
+
+      if (data.approval_status) {
+        state.currentHitl = { ...hitl, status: data.approval_status };
+        const badgeEl = $("#hitlStatusBadge");
+        if (badgeEl) {
+          badgeEl.className = `badge ${hitlStatusBadgeClass(data.approval_status)}`;
+          badgeEl.textContent = data.approval_status;
+        }
+      }
 
       if (data.approval_status === "EXECUTED") {
         setStepState("approval_gate", "done");

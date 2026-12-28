@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
+from pathlib import Path
+
 import pytest
 
 from opsagent.config import Settings
@@ -14,6 +17,7 @@ from opsagent.rag_engine.guardrails import (
     validate_and_repair_citations,
 )
 from opsagent.rag_engine.pipeline import RAGPipeline
+from opsagent.rag_engine.retriever import HybridRetriever
 from opsagent.sandbox_seed import seed_all
 
 
@@ -140,3 +144,96 @@ async def test_rag_stream_query_sse_event_sequence(full_pipeline: RAGPipeline) -
     parsed = RAGAnswer.model_validate(final_payload)
     assert parsed.refused is False
     assert len(parsed.citations) >= 1
+
+
+def test_refusal_gate_blocks_3digit_error_code_and_unknown_tech_params(
+    full_pipeline: RAGPipeline,
+) -> None:
+    """验证 M-3：未知 3 位错误码与未收录技术配置参数/命令标识符触发诚实拒答。"""
+    cases = [
+        "错误码 ERR-999 的标准处置流程是什么？",
+        "PostgreSQL 的 autovacuum_naptime 生产推荐值是多少？",
+        "Kubernetes HPA 的 stabilizationWindowSeconds 推荐配置多少秒？",
+        "MySQL 的 innodb_buffer_pool_size 应该设为物理内存的多少？",
+        "Redis 的 MIGRATE 命令在生产迁移槽位时如何配置超时？",
+    ]
+    for q in cases:
+        ans = full_pipeline.query(q)
+        assert ans.refused is True, f"问题应触发拒答门控：{q}"
+        assert ans.citations == []
+        assert ans.confidence == 0.0
+
+
+def test_non_local_embedding_and_rerank_backend_raise_explicit_error() -> None:
+    """验证 M-3：EMBEDDING_BACKEND / RERANK_BACKEND 设为非 local 时显式抛 ValueError，绝不静默回退。"""
+    with pytest.raises(ValueError, match="EMBEDDING_BACKEND"):
+        Settings(LLM_MODE="replay", EMBEDDING_BACKEND="api")
+
+    with pytest.raises(ValueError, match="RERANK_BACKEND"):
+        Settings(LLM_MODE="replay", RERANK_BACKEND="api")
+
+    # 防御性校验：即使绕过 Pydantic 构造，HybridRetriever 也会显式拒绝非 local 后端
+    forged_emb = Settings.model_construct(embedding_backend="api", rerank_backend="local")
+    with pytest.raises(ValueError, match="EMBEDDING_BACKEND"):
+        HybridRetriever([], settings=forged_emb)
+
+    forged_rr = Settings.model_construct(embedding_backend="local", rerank_backend="api")
+    with pytest.raises(ValueError, match="RERANK_BACKEND"):
+        HybridRetriever([], settings=forged_rr)
+
+
+def test_hybrid_retriever_reuses_thread_pool_and_closes_cleanly(
+    full_pipeline: RAGPipeline,
+) -> None:
+    """验证 M-5：HybridRetriever 复用实例级线程池并支持 close() 安全释放。"""
+    cfg = Settings(LLM_MODE="replay", RERANK_TIMEOUT_SEC=1.0)
+    retriever = HybridRetriever(full_pipeline.chunks[:16], settings=cfg)
+    try:
+        pool_before = retriever._rerank_executor
+        assert pool_before is not None
+        candidates = retriever.search_hybrid("ERR-4003", top_k=5)
+        retriever.rerank("ERR-4003", candidates, top_k=3)
+        retriever.rerank("ERR-4003", candidates, top_k=3)
+        assert retriever._rerank_executor is pool_before
+    finally:
+        retriever.close()
+    assert retriever._closed is True
+    assert retriever._rerank_executor is None
+
+
+@pytest.mark.asyncio
+async def test_rag_stream_query_does_not_block_event_loop() -> None:
+    """验证 M-5：RAG stream_query（含模拟 Rerank 超时阻塞）不阻塞 FastAPI 事件循环。"""
+    cfg = Settings(LLM_MODE="replay", RERANK_TIMEOUT_SEC=0.12)
+    with RAGPipeline(settings=cfg, variant="full", persist_traces=False) as pipe:
+        pipe.build_index(force=False)
+        ticks = 0
+        finished = False
+
+        async def _heartbeat() -> None:
+            nonlocal ticks
+            while not finished:
+                ticks += 1
+                await asyncio.sleep(0.02)
+
+        hb_task = asyncio.create_task(_heartbeat())
+        try:
+            events: list[str] = []
+            async for evt in pipe.stream_query(
+                "PostgreSQL 的 statement_timeout 推荐值是多少？",
+                simulate_rerank_timeout=True,
+            ):
+                events.append(evt["event"])
+            assert events[-1] == "done"
+        finally:
+            finished = True
+            await hb_task
+
+        assert ticks >= 3, f"事件循环疑似被阻塞，心跳仅推进 {ticks} 次"
+
+
+def test_trace_recorder_blocks_path_traversal(tmp_path: Path) -> None:
+    """验证 Minor-7：TraceRecorder.load_trace 对路径穿越参数抛出 ValueError。"""
+    for bad_id in ("../secret", "..\\secret", "nested/trace_01", "nested\\trace_01"):
+        with pytest.raises(ValueError):
+            TraceRecorder.load_trace(bad_id, traces_dir=tmp_path)

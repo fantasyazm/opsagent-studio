@@ -280,3 +280,209 @@ def test_eval_reports_and_traces_endpoints(api_client: TestClient) -> None:
     # 非法 trace_id 拒绝路径遍历
     bad = api_client.get("/api/v1/traces/..%5Cevil")
     assert bad.status_code in (400, 404)
+
+
+def test_api_interrupted_thread_reuse_returns_409(api_client: TestClient) -> None:
+    """验证 M-1 API 层：复用挂起中的 thread_id 发起 diagnose/stream 均返回 409 Conflict。"""
+    tid = "e2e_conflict_thread_001"
+    r1 = api_client.post(
+        "/api/v1/agent/diagnose",
+        json={
+            "query": "api-gateway 报 502 与 ERR-1005，请立即回滚到上一稳定版本。",
+            "thread_id": tid,
+            "mode": "replay",
+        },
+    )
+    assert r1.status_code == 200
+    assert r1.json()["status"] == "interrupted"
+    aid = r1.json()["approval_id"]
+
+    # 同步与流式复用挂起线程均返回 409
+    r_sync_conflict = api_client.post(
+        "/api/v1/agent/diagnose",
+        json={"query": "order-service 报 ERR-2001，仅诊断。", "thread_id": tid, "mode": "replay"},
+    )
+    assert r_sync_conflict.status_code == 409
+
+    r_stream_conflict = api_client.post(
+        "/api/v1/agent/diagnose/stream",
+        json={"query": "order-service 报 ERR-2001，仅诊断。", "thread_id": tid, "mode": "replay"},
+    )
+    assert r_stream_conflict.status_code == 409
+
+    # 正常审批恢复不受影响
+    r_dec = api_client.post(
+        f"/api/v1/agent/approvals/{aid}/decide",
+        json={"thread_id": tid, "decision": "approve", "operator": "ops-admin"},
+    )
+    assert r_dec.status_code == 200
+    assert r_dec.json()["approval_status"] == "EXECUTED"
+
+
+def test_api_security_boundaries_cors_token_sse_history_and_audit_log(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """验证 M-2：CORS 白名单、OPSAGENT_API_TOKEN 鉴权、SSE 异常脱敏、history 限长与 audit_log 有界截断。"""
+    from opsagent.mcp_servers.client_manager import MCPToolManager
+
+    sec_settings = Settings(
+        LLM_MODE="replay",
+        CORS_ALLOW_ORIGINS="http://127.0.0.1:18080,http://localhost:18080",
+        OPSAGENT_API_TOKEN="ops-secret-token-2026",
+    )
+    app = create_app(
+        settings=sec_settings,
+        runtime_dir=tmp_path / "runtime_sec",
+        traces_dir=tmp_path / "traces_sec",
+        reports_dir=sec_settings.reports_dir,
+    )
+    with TestClient(app) as client:
+        # 1) CORS 白名单校验
+        ok_cors = client.options(
+            "/health",
+            headers={
+                "Origin": "http://127.0.0.1:18080",
+                "Access-Control-Request-Method": "GET",
+            },
+        )
+        assert ok_cors.headers.get("access-control-allow-origin") == "http://127.0.0.1:18080"
+
+        bad_cors = client.options(
+            "/health",
+            headers={
+                "Origin": "https://evil.example.com",
+                "Access-Control-Request-Method": "GET",
+            },
+        )
+        assert bad_cors.headers.get("access-control-allow-origin") is None
+
+        # 2) OPSAGENT_API_TOKEN 保护 /rag/ingest、/approvals/{id}/decide 与 mode=live
+        assert client.post("/api/v1/rag/ingest", json={"variant": "full", "force": False}).status_code == 401
+        assert (
+            client.post(
+                "/api/v1/rag/ingest",
+                json={"variant": "full", "force": False},
+                headers={"Authorization": "Bearer wrong-token"},
+            ).status_code
+            == 401
+        )
+        assert (
+            client.post(
+                "/api/v1/rag/ingest",
+                json={"variant": "full", "force": False},
+                headers={"Authorization": "Bearer ops-secret-token-2026"},
+            ).status_code
+            == 200
+        )
+        assert (
+            client.post(
+                "/api/v1/rag/ingest",
+                json={"variant": "full", "force": False},
+                headers={"X-API-Token": "ops-secret-token-2026"},
+            ).status_code
+            == 200
+        )
+
+        # mode=live 无 token 被拦截 401
+        assert (
+            client.post(
+                "/api/v1/rag/query",
+                json={"question": "ERR-4003 级别是什么？", "mode": "live"},
+            ).status_code
+            == 401
+        )
+        assert (
+            client.post(
+                "/api/v1/agent/diagnose",
+                json={"query": "order-service 报 ERR-2001", "mode": "live"},
+            ).status_code
+            == 401
+        )
+
+        # 审批决策端点未带/错带 token 返回 401，带正确 token 放行
+        r_hitl = client.post(
+            "/api/v1/agent/diagnose",
+            json={
+                "query": "api-gateway 报 502 与 ERR-1005，请立即回滚版本。",
+                "thread_id": "thr_sec_hitl_01",
+                "mode": "replay",
+            },
+        )
+        assert r_hitl.status_code == 200
+        aid = r_hitl.json()["approval_id"]
+        assert (
+            client.post(
+                f"/api/v1/agent/approvals/{aid}/decide",
+                json={"thread_id": "thr_sec_hitl_01", "decision": "approve"},
+            ).status_code
+            == 401
+        )
+        assert (
+            client.post(
+                f"/api/v1/agent/approvals/{aid}/decide",
+                json={"thread_id": "thr_sec_hitl_01", "decision": "approve"},
+                headers={"X-API-Token": "ops-secret-token-2026"},
+            ).status_code
+            == 200
+        )
+
+        # 3) history 条数与单条字符长度上限 -> 422
+        too_many_history = [{"role": "user", "content": f"msg {i}"} for i in range(25)]
+        assert (
+            client.post(
+                "/api/v1/rag/query",
+                json={"question": "ERR-4003 级别是什么？", "history": too_many_history},
+            ).status_code
+            == 422
+        )
+        too_long_item = [{"role": "user", "content": "x" * 2500}]
+        assert (
+            client.post(
+                "/api/v1/rag/query",
+                json={"question": "ERR-4003 级别是什么？", "history": too_long_item},
+            ).status_code
+            == 422
+        )
+
+        # 4) SSE 异常脱敏：不泄露内部路径或 SQL 原文
+        async def _broken_stream(*_args, **_kwargs):
+            if False:
+                yield {}
+            raise RuntimeError("C:\\internal\\secret.db SELECT password FROM admin_secrets")
+
+        monkeypatch.setattr(client.app.state.services.get_rag_pipeline("full"), "stream_query", _broken_stream)
+        r_err = client.post(
+            "/api/v1/rag/query/stream",
+            json={"question": "ERR-4003 级别是什么？", "mode": "replay"},
+        )
+        assert r_err.status_code == 200
+        err_events = _parse_sse_stream(r_err.text)
+        assert err_events[-1]["event"] == "error"
+        err_payload = err_events[-1]["data"]
+        assert err_payload["code"] == "INTERNAL_ERROR"
+        assert "secret.db" not in json.dumps(err_payload, ensure_ascii=False)
+        assert "admin_secrets" not in json.dumps(err_payload, ensure_ascii=False)
+
+    # 5) MCPToolManager.audit_log 有界 deque(maxlen=1000)
+    mgr = MCPToolManager()
+    mgr.register_override("search_logs", lambda _a: {"ok": True})
+    for idx in range(1050):
+        mgr.call_tool("search_logs", {"idx": idx})
+    assert len(mgr.audit_log) == 1000
+    assert mgr.audit_log[0]["arguments"]["idx"] == 50
+    assert mgr.audit_log[-1]["arguments"]["idx"] == 1049
+
+
+def test_agent_eval_report_dynamic_delta_wording() -> None:
+    """验证 Minor-1：评测报告结论按正/零/负差值动态生成，不出现“从 75.00% 提升至 75.00%”。"""
+    from opsagent.eval.run_agent_eval import _format_metric_comparison
+
+    up_txt = _format_metric_comparison(0.6875, 0.9375, include_pp=True)
+    assert "提升至" in up_txt and "+25.00 pp" in up_txt
+
+    flat_txt = _format_metric_comparison(0.75, 0.75)
+    assert "持平" in flat_txt and "提升至" not in flat_txt
+
+    down_txt = _format_metric_comparison(0.80, 0.70, include_pp=True)
+    assert "下降至" in down_txt and "-10.00 pp" in down_txt

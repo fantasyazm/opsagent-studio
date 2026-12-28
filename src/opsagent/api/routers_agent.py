@@ -10,7 +10,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from opsagent.api.deps import AppServices, get_services
+from opsagent.api.deps import (
+    AppServices,
+    get_services,
+    require_api_token,
+    safe_sse_error_payload,
+    verify_live_mode_auth,
+)
+from opsagent.ops_agent.graph import ThreadConflictError
 
 router = APIRouter(prefix="/api/v1/agent", tags=["agent"])
 
@@ -39,19 +46,24 @@ def _format_sse(event: str, data: Any) -> str:
 @router.post("/diagnose")
 async def agent_diagnose(
     req: AgentDiagnoseRequest,
+    request: Request,
     services: AppServices = Depends(get_services),
 ) -> dict[str, Any]:
     """同步执行多智能体排障，高危动作将持久化挂起并返回 status='interrupted'。"""
+    verify_live_mode_auth(request, services, req.mode)
     runner = services.get_agent_runner()
-    return await asyncio.to_thread(
-        runner.diagnose,
-        req.query,
-        thread_id=req.thread_id,
-        mode=req.mode,
-        max_steps=req.max_steps,
-        max_tool_calls=req.max_tool_calls,
-        max_token_budget=req.max_token_budget,
-    )
+    try:
+        return await asyncio.to_thread(
+            runner.diagnose,
+            req.query,
+            thread_id=req.thread_id,
+            mode=req.mode,
+            max_steps=req.max_steps,
+            max_tool_calls=req.max_tool_calls,
+            max_token_budget=req.max_token_budget,
+        )
+    except ThreadConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.post("/diagnose/stream")
@@ -61,7 +73,13 @@ async def agent_diagnose_stream(
     services: AppServices = Depends(get_services),
 ) -> StreamingResponse:
     """异步 SSE 流式排障，实时推送 node_start / tool_call / node_end / hitl_interrupt / trace / done。"""
+    verify_live_mode_auth(request, services, req.mode)
     runner = services.get_agent_runner()
+    if req.thread_id:
+        try:
+            await asyncio.to_thread(runner.ensure_thread_available, req.thread_id)
+        except ThreadConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     async def _event_generator():
         try:
@@ -77,7 +95,7 @@ async def agent_diagnose_stream(
                     break
                 yield _format_sse(str(item.get("event", "message")), item.get("data"))
         except Exception as exc:  # noqa: BLE001
-            yield _format_sse("error", {"error": str(exc)})
+            yield _format_sse("error", safe_sse_error_payload(exc))
 
     return StreamingResponse(
         _event_generator(),
@@ -90,7 +108,7 @@ async def agent_diagnose_stream(
     )
 
 
-@router.post("/approvals/{approval_id}/decide")
+@router.post("/approvals/{approval_id}/decide", dependencies=[Depends(require_api_token)])
 async def decide_approval(
     approval_id: str,
     req: ApprovalDecideRequest,

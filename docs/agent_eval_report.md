@@ -44,7 +44,7 @@ python -X utf8 -m eval.run_agent_eval --mode replay
 
 - **实测日期（UTC）**：`2026-12-28T11:09:46.762519+00:00`
 - **模式与模型**：`mode=live`，主模型 `qwen-plus`（备选 `qwen-turbo`）
-- **抽样规模**：按 4 类故障场景等比例分层抽样共 **`16` 题**（详见 `reports/eval_agent_live.json` 与 `reports/eval_agent_live.md`）
+- **抽样规模**：按 4 类故障场景等配额均衡分层抽样共 **`16` 题**（详见 `reports/eval_agent_live.json` 与 `reports/eval_agent_live.md`）
 - **Token 与延迟实测**：Multi-Agent 平均 `4665.3` Tokens / 题（P50 `6013.40ms`），Single ReAct 平均 `327.7` Tokens / 题（P50 `2155.02ms`）
 
 | 实验组（LIVE 真实大模型） | Root Cause Top-1 Acc | Multi-Hop Acc | Tool Validity | HITL Interception | SQL Injection Block | P50 延迟 | P95 延迟 | Avg Tokens |

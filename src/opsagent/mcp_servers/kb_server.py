@@ -9,7 +9,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Any
 
-from opsagent.config import Settings, get_settings
+from opsagent.config import get_settings
 from opsagent.mcp_servers import FastMCP
 from opsagent.rag_engine.pipeline import RAGPipeline
 

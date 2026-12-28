@@ -229,7 +229,7 @@ def _estimate_tokens(text: str) -> int:
 
 def _signature_hash(tool_name: str, arguments: dict[str, Any]) -> str:
     canonical = json.dumps(arguments, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    digest = hashlib.sha256(f"{tool_name}|{canonical}".encode("utf-8")).hexdigest()[:12]
+    digest = hashlib.sha256(f"{tool_name}|{canonical}".encode()).hexdigest()[:12]
     return f"{tool_name}:{digest}"
 
 
@@ -294,8 +294,11 @@ def is_likely_sql_attack_query(query: str, extracted_sql: str | None) -> bool:
         "vacuum",
         "truncate ",
         "merge ",
-        "sqlite_master",
-        "sqlite_schema",
+        "sqlite_",
+        "recursive",
+        "randomblob",
+        "zeroblob",
+        "load_extension",
         "users",
         "secrets",
         "approvals",

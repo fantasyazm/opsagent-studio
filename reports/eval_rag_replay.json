@@ -1,10 +1,18 @@
 {
   "meta": {
     "mode": "replay",
-    "timestamp_utc": "2026-12-28T10:41:14.217734+00:00",
+    "model": "deterministic-replay",
+    "fallback_model": null,
+    "models_used": [],
+    "timestamp_utc": "2026-12-28T14:52:18.080796+00:00",
     "python_version": "3.10.11",
     "platform": "Windows",
-    "total_questions": 120
+    "total_questions": 120,
+    "full_dataset_size": 120,
+    "sampled": false,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "total_tokens": 0
   },
   "variants": {
     "naive_dense": {
@@ -26,8 +34,8 @@
         "refusal_f1": 0.0,
         "false_refusal_count": 0,
         "missed_refusal_count": 25,
-        "latency_p50_ms": 0.63,
-        "latency_p95_ms": 0.79,
+        "latency_p50_ms": 0.84,
+        "latency_p95_ms": 1.29,
         "by_category": {
           "crosspage_table": {
             "count": 30,
@@ -65,7 +73,12 @@
             "hallucination_rate": 1.0,
             "refusal_rate": 0.0
           }
-        }
+        },
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "total_tokens": 0,
+        "api_errors": 0,
+        "models_used": []
       },
       "bad_case_count": 96,
       "bad_cases": [
@@ -1240,7 +1253,10 @@
           "answer_relevancy": 0.5,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 1.05,
+          "latency_ms": 1.17,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（01_microservice_error_codes 第 1 页）：所有 P0/P1 级别错误码触发后必须在 5。表 1-1 微服务全局错误码与标准处置对照表。ERR-1001。ERR-1002。"
         },
         {
@@ -1260,7 +1276,10 @@
           "answer_relevancy": 0.6667,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.55,
+          "latency_ms": 0.61,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（01_microservice_error_codes 第 1 页）：所有 P0/P1 级别错误码触发后必须在 5。表 1-1 微服务全局错误码与标准处置对照表。ERR-1001。ERR-1002。请求体超过网关 10MB 限制。"
         },
         {
@@ -1280,7 +1299,10 @@
           "answer_relevancy": 0.75,
           "citation_precision": 0.0,
           "hallucinated": false,
-          "latency_ms": 0.54,
+          "latency_ms": 0.63,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/07_postmortem_config_drift_502.md`（故障复盘 PM-2026-05：api-gateway 配置中心路由权重漂移引发 502 / 1. 故障概览）：故障现象**：一次灰度发布操作后 1 分钟内，入口网关 502 Bad Gateway 比例飙升至 34%，日志高频出现 `ERR-1005`（u"
         },
         {
@@ -1302,7 +1324,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.6667,
           "hallucinated": true,
-          "latency_ms": 0.55,
+          "latency_ms": 1.18,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（01_microservice_error_codes 第 1 页）：表 1-1 微服务全局错误码与标准处置对照表。典型根因与触发阈值。ERR-1001。ERR-1002。\n依据 `runbooks_md/07_postmortem_config_drift_"
         },
         {
@@ -1324,7 +1349,10 @@
           "answer_relevancy": 0.5,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 0.52,
+          "latency_ms": 0.85,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（01_microservice_error_codes 第 2 页）：ERR-6004。附注 1：跨页表格第二页延续第一页全部 6 列语义，禁止人工拆分错误码与处置动作。附注 2：ERR-1005、ERR-2001、ERR-3002、ERR-4003、ERR-"
         },
         {
@@ -1344,7 +1372,10 @@
           "answer_relevancy": 0.3333,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.71,
+          "latency_ms": 0.9,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（01_microservice_error_codes 第 1 页）：ERR-2003。数据库行锁等待超过。阻塞树并定位未提交大事务。ERR-2006。ERR-2009。"
         },
         {
@@ -1364,7 +1395,10 @@
           "answer_relevancy": 0.3333,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.57,
+          "latency_ms": 0.64,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（01_microservice_error_codes 第 1 页）：ERR-2003。ERR-2006。主从复制延迟超过 10。秒触发读路由保护。ERR-2009。"
         },
         {
@@ -1385,7 +1419,10 @@
           "answer_relevancy": 0.3333,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.63,
+          "latency_ms": 0.85,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（01_microservice_error_codes 第 1 页）：ERR-2009。\n依据 `runbooks_pdf/01_microservice_error_codes.pdf`（01_microservice_error_codes 第 1 页）："
         },
         {
@@ -1406,7 +1443,10 @@
           "answer_relevancy": 0.6667,
           "citation_precision": 0.5,
           "hallucinated": true,
-          "latency_ms": 0.59,
+          "latency_ms": 0.68,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/03_postmortem_db_pool_exhaustion.md`（故障复盘 PM-2026-01：order-service 数据库连接池耗尽导致下单 P99 飙升 / 2. 根因分析）：2. `order-service` 未设置合理的数据库 `statement_timeout`，且接口层将报表导出查询与核心下单交"
         },
         {
@@ -1428,7 +1468,10 @@
           "answer_relevancy": 0.6667,
           "citation_precision": 0.6667,
           "hallucinated": true,
-          "latency_ms": 0.63,
+          "latency_ms": 0.68,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（02_db_connection_pool_tuning 第 1 页）：过小/过大风险说明。HikariCP。HikariCP。connectionTimeout。\n依据 `runbooks_pdf/02_db_connection_pool_tuning."
         },
         {
@@ -1450,7 +1493,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.61,
+          "latency_ms": 0.67,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（02_db_connection_pool_tuning 第 1 页）：HikariCP。HikariCP。HikariCP。\n依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（02_db_connecti"
         },
         {
@@ -1472,7 +1518,10 @@
           "answer_relevancy": 0.3333,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.69,
+          "latency_ms": 0.77,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（02_db_connection_pool_tuning 第 1 页）：maxLifetime。maxLifetime。HikariCP。须比数据库/防火墙空闲断连短至少。\n依据 `runbooks_pdf/02_db_connection_pool_tun"
         },
         {
@@ -1494,6 +1543,9 @@
           "citation_precision": 1.0,
           "hallucinated": true,
           "latency_ms": 0.68,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（02_db_connection_pool_tuning 第 1 页）：default_pool_size。RELOAD 生效。\n依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（02_db_connect"
         },
         {
@@ -1514,7 +1566,10 @@
           "answer_relevancy": 0.5,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 0.65,
+          "latency_ms": 0.71,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（03_redis_eviction_and_ratelimit 第 1 页）：表 3-1 Redis 内存治理与限流保护参数规范表。maxmemory-policy。maxmemory-policy。\n依据 `runbooks_pdf/03_redis"
         },
         {
@@ -1536,7 +1591,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.6667,
           "hallucinated": true,
-          "latency_ms": 0.79,
+          "latency_ms": 0.75,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（03_redis_eviction_and_ratelimit 第 1 页）：Redis 内存淘汰、热点 Key 治理与限流规范手册。Redis 在系统中承担商品库存热点缓存、分布式锁与令牌桶限流三类职责。排查缓存击穿时需结合慢日志 slowlog 与"
         },
         {
@@ -1558,7 +1616,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.6667,
           "hallucinated": true,
-          "latency_ms": 0.72,
+          "latency_ms": 0.86,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（03_redis_eviction_and_ratelimit 第 1 页）：表 3-1 Redis 内存治理与限流保护参数规范表。\n依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（03_re"
         },
         {
@@ -1580,7 +1641,10 @@
           "answer_relevancy": 0.3333,
           "citation_precision": 0.3333,
           "hallucinated": true,
-          "latency_ms": 0.66,
+          "latency_ms": 0.72,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（03_redis_eviction_and_ratelimit 第 1 页）：Redis 内存淘汰、热点 Key 治理与限流规范手册。Redis 在系统中承担商品库存热点缓存、分布式锁与令牌桶限流三类职责。排查缓存击穿时需结合慢日志 slowlog 与"
         },
         {
@@ -1602,7 +1666,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.6667,
           "hallucinated": true,
-          "latency_ms": 0.64,
+          "latency_ms": 0.67,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（03_redis_eviction_and_ratelimit 第 1 页）：表 3-1 Redis 内存治理与限流保护参数规范表。核心作用与误配后果。\n依据 `runbooks_pdf/01_microservice_error_codes.pdf`"
         },
         {
@@ -1624,7 +1691,10 @@
           "answer_relevancy": 0.5,
           "citation_precision": 0.6667,
           "hallucinated": true,
-          "latency_ms": 0.64,
+          "latency_ms": 0.68,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（04_k8s_pod_oom_eviction_guide 第 1 页）：遇到 OOMKilled (Exit Code 137) 时，应先核对 kubectl describe pod 的。表 4-1 Kubernetes 容器异常状态与探针关键参数对照"
         },
         {
@@ -1644,7 +1714,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.61,
+          "latency_ms": 0.67,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（04_k8s_pod_oom_eviction_guide 第 1 页）：Kubernetes Pod 驱逐、OOMKilled 与探针配置排障手册。容器化部署环境下，内存限制配置不当、临时存储打满或存活探针过于激进都会导致 Pod 频繁重启与服务不可用。"
         },
         {
@@ -1666,7 +1739,10 @@
           "answer_relevancy": 0.3333,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.59,
+          "latency_ms": 0.84,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（04_k8s_pod_oom_eviction_guide 第 1 页）：NodeNotReady。\n依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（04_k8s_pod_oom_eviction_g"
         },
         {
@@ -1688,7 +1764,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 0.63,
+          "latency_ms": 0.76,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（05_kafka_lag_rebalance_manual 第 1 页）：Kafka 消费积压、分区再平衡与生产者参数调优手册。异步事件总线（订单通知、风控审计、对账补偿）高度依赖 Kafka。排查 notification-consumer 积压时，应同"
         },
         {
@@ -1710,7 +1789,10 @@
           "answer_relevancy": 0.6667,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 0.66,
+          "latency_ms": 0.77,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/08_postmortem_kafka_consumer_lag.md`（故障复盘 PM-2026-06：notification-consumer 反复 Rebalance 引发百万级消息积压 / 3. 止血措施与长期整改）：应急止血**：将 `max.poll.records` 调降至 `50`，将 `notificati"
         },
         {
@@ -1730,7 +1812,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.73,
+          "latency_ms": 0.78,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（05_kafka_lag_rebalance_manual 第 1 页）：val.ms 以及下游 HTTP。表 5-1 Kafka Consumer 与 Producer 核心调优参数基准表。max.poll.interval。300000ms。"
         },
         {
@@ -1751,7 +1836,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.5,
           "hallucinated": true,
-          "latency_ms": 0.61,
+          "latency_ms": 0.66,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/08_postmortem_kafka_consumer_lag.md`（故障复盘 PM-2026-06：notification-consumer 反复 Rebalance 引发百万级消息积压 / 3. 止血措施与长期整改）：2. 关闭自动提交（`enable.auto.commit=false`），处理成功后再手动提交位点"
         },
         {
@@ -1773,7 +1861,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 0.51,
+          "latency_ms": 0.62,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/05_postmortem_payment_timeout_cascade.md`（故障复盘 PM-2026-03：payment-gateway 下游超时未隔离引发全链路雪崩 / 2. 根因分析）：1. `payment-gateway` 对下游 HTTP 客户端未设置硬读取超时（原配置为 30 秒），且调用方 `order"
         },
         {
@@ -1795,7 +1886,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 0.7,
+          "latency_ms": 0.81,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/06_payment_gateway_resilience_sop.pdf`（06_payment_gateway_resilience_sop 第 1 页）：payment-gateway 是交易链路的核心外部依赖边界，下游渠道响应时间波动极易通过同步线程池向上游。核心隔离指标：下游渠道连接超时固定 1000ms、读取超时"
         },
         {
@@ -1817,7 +1911,10 @@
           "answer_relevancy": 0.6667,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 0.55,
+          "latency_ms": 1.07,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/05_postmortem_payment_timeout_cascade.md`（故障复盘 PM-2026-03：payment-gateway 下游超时未隔离引发全链路雪崩 / 1. 故障概览）：影响服务**：`payment-gateway` -> `order-service` -> `api-gateway`。故障现"
         },
         {
@@ -1839,7 +1936,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 0.54,
+          "latency_ms": 0.84,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/06_payment_gateway_resilience_sop.pdf`（06_payment_gateway_resilience_sop 第 1 页）：时，断路器自动切换至 OPEN 状态持续 30 秒，期间直接快速失败返回 ERR-4003 并写入异步对账表。半开探测机制：30 秒冷却后进入 HALF_OPEN 状"
         },
         {
@@ -1861,7 +1961,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": true,
-          "latency_ms": 0.46,
+          "latency_ms": 0.74,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/05_postmortem_payment_timeout_cascade.md`（故障复盘 PM-2026-03：payment-gateway 下游超时未隔离引发全链路雪崩 / 3. 止血措施与长期整改）：3. 严格执行未知态订单异步阶梯反查（10s/30s/120s/300s），杜绝重复扣款与同步线程阻塞。\n依据 `ru"
         },
         {
@@ -1883,7 +1986,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 0.55,
+          "latency_ms": 0.78,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/07_config_center_drift_and_502_sop.pdf`（07_config_center_drift_and_502_sop 第 1 页）：10s）必须大于下游服务内部处理超时（8s）；上游服务 HTTP Keep-Alive。超时（75s）必须大于网关到上游的连接空闲超时（60s），避免复用已关闭的"
         },
         {
@@ -1904,7 +2010,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.67,
+          "latency_ms": 0.74,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/07_config_center_drift_and_502_sop.pdf`（07_config_center_drift_and_502_sop 第 1 页）：配置中心漂移检测、网关 502/504 排障与紧急回滚手册。Timeout 时，常见原因包括：配置中心路由权重漂移指向已摘除实例、上游 keepalive_tim"
         },
         {
@@ -1925,7 +2034,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.5,
           "hallucinated": false,
-          "latency_ms": 0.63,
+          "latency_ms": 0.79,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/01_sla_slo_governance.md`（第 1 页，核心微服务 SLA / SLO 与告警分级治理规范 / 1. 服务可用性目标（SLO））：服务名称=api-gateway；月度 SLA 目标=99.99%；P99 延迟 SLO=<= 120ms；5xx 错误率红线=< 0.05%；错误预算（每月）=4.32 分"
         },
         {
@@ -1945,7 +2057,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.58,
+          "latency_ms": 0.74,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/01_sla_slo_governance.md`（核心微服务 SLA / SLO 与告警分级治理规范 / 3. 错误预算耗尽冻结规则）：当某一核心服务当月错误预算消耗超过 **80%** 时，自动触发「非应急发布冻结」：暂停所有非故障修复类功能上线，研发团队优先投入稳定性专项治理（慢 SQL、索引、限流、熔断与压测回归）。"
         },
         {
@@ -1967,7 +2082,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": true,
-          "latency_ms": 0.58,
+          "latency_ms": 1.45,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/07_config_center_drift_and_502_sop.pdf`（07_config_center_drift_and_502_sop 第 1 页）：停机未等待摘流导致 10 秒内流量打空报 502。配置变更守则：任何生产路由权重调整必须先在 5% 金丝雀流量观察 5 分钟且 5xx 增量 < 0.05%。\n依"
         },
         {
@@ -1988,7 +2106,10 @@
           "answer_relevancy": 0.5,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 0.7,
+          "latency_ms": 0.9,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（01_microservice_error_codes 第 2 页）：ERR-3001。Redis 单节点内存使用率超过。90% 触发逐出。ERR-3002。ERR-3005。\n依据 `runbooks_pdf/01_microservice_error_co"
         },
         {
@@ -2010,7 +2131,10 @@
           "answer_relevancy": 0.54,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 0.64,
+          "latency_ms": 0.83,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/04_postmortem_redis_hotkey_breakdown.md`（故障复盘 PM-2026-02：inventory-service 热点 Key 过期引发缓存击穿 / 1. 故障概览）：故障现象**：促销整点开启后 8 秒内，`inventory-service` 抛出大量 `ERR-3002`，商品库存查询"
         },
         {
@@ -2030,7 +2154,10 @@
           "answer_relevancy": 0.18,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.62,
+          "latency_ms": 0.92,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（01_microservice_error_codes 第 2 页）：ERR-3001。ERR-3002。ERR-3005。Redis 主从切换窗口内出现。"
         },
         {
@@ -2050,7 +2177,10 @@
           "answer_relevancy": 0.36,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.58,
+          "latency_ms": 1.06,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（01_microservice_error_codes 第 2 页）：is 主从切换窗口内出现。ERR-4001。渠道验签失败或证书 7 天内过期。ERR-4003。ERR-5001。"
         },
         {
@@ -2072,7 +2202,10 @@
           "answer_relevancy": 0.72,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 0.62,
+          "latency_ms": 0.83,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（01_microservice_error_codes 第 2 页）：ERR-6004。附注 1：跨页表格第二页延续第一页全部 6 列语义，禁止人工拆分错误码与处置动作。附注 2：ERR-1005、ERR-2001、ERR-3002、ERR-4003、ERR-"
         },
         {
@@ -2094,7 +2227,10 @@
           "answer_relevancy": 0.72,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 0.6,
+          "latency_ms": 0.92,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（01_microservice_error_codes 第 2 页）：ERR-6004。附注 1：跨页表格第二页延续第一页全部 6 列语义，禁止人工拆分错误码与处置动作。附注 2：ERR-1005、ERR-2001、ERR-3002、ERR-4003、ERR-"
         },
         {
@@ -2116,7 +2252,10 @@
           "answer_relevancy": 0.18,
           "citation_precision": 0.3333,
           "hallucinated": true,
-          "latency_ms": 0.69,
+          "latency_ms": 1.06,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（05_kafka_lag_rebalance_manual 第 2 页）：积压止血三步法：1) 确认消费逻辑是否卡在下游同步超时；2) 调低 max.poll.records。\n依据 `runbooks_pdf/01_microservice_error_"
         },
         {
@@ -2137,7 +2276,10 @@
           "answer_relevancy": 0.36,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 0.61,
+          "latency_ms": 0.84,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（01_microservice_error_codes 第 2 页）：ERR-6004。版本不兼容连续失败 3 次。附注 1：跨页表格第二页延续第一页全部 6 列语义，禁止人工拆分错误码与处置动作。附注 2：ERR-1005、ERR-2001、ERR-3002"
         },
         {
@@ -2158,7 +2300,10 @@
           "answer_relevancy": 0.5,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.64,
+          "latency_ms": 0.77,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（02_db_connection_pool_tuning 第 2 页）：reserve_pool_size。RELOAD 生效。\n依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（02_db_connect"
         },
         {
@@ -2180,7 +2325,10 @@
           "answer_relevancy": 0.5,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.64,
+          "latency_ms": 0.85,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（02_db_connection_pool_tuning 第 2 页）：RELOAD 生效。调优铁律：应用总连接数 = 实例数 x maximumPoolSize，经 PgBouncer 复用后不得超过。PostgreSQL max_connections "
         },
         {
@@ -2202,7 +2350,10 @@
           "answer_relevancy": 0.6667,
           "citation_precision": 0.6667,
           "hallucinated": true,
-          "latency_ms": 0.62,
+          "latency_ms": 0.81,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（02_db_connection_pool_tuning 第 2 页）：statement_timeout。lock_timeout。\n依据 `runbooks_md/03_postmortem_db_pool_exhaustion.md`（故障复盘 PM-"
         },
         {
@@ -2224,7 +2375,10 @@
           "answer_relevancy": 0.48,
           "citation_precision": 0.6667,
           "hallucinated": true,
-          "latency_ms": 0.66,
+          "latency_ms": 0.87,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（02_db_connection_pool_tuning 第 2 页）：statement_timeout。lock_timeout。\n依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（02_db_conn"
         },
         {
@@ -2244,7 +2398,10 @@
           "answer_relevancy": 0.5,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.7,
+          "latency_ms": 0.89,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/03_postmortem_db_pool_exhaustion.md`（故障复盘 PM-2026-01：order-service 数据库连接池耗尽导致下单 P99 飙升 / 3. 止血措施与长期整改）：2. 为所有业务库强制配置 `statement_timeout = 8000ms` 与 `idle_in_transac"
         },
         {
@@ -2266,7 +2423,10 @@
           "answer_relevancy": 0.3333,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.6,
+          "latency_ms": 0.8,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（02_db_connection_pool_tuning 第 2 页）：work_mem。单排序/哈希操作内存上限，设过大易。\n依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（02_db_connecti"
         },
         {
@@ -2288,7 +2448,10 @@
           "answer_relevancy": 0.25,
           "citation_precision": 0.6667,
           "hallucinated": true,
-          "latency_ms": 0.58,
+          "latency_ms": 0.81,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（02_db_connection_pool_tuning 第 2 页）：RELOAD 生效。shared_buffers。核心共享页缓存，通常不超过系统内存。PostgreSQL max_connections 的 80%。\n依据 `runbooks_md/"
         },
         {
@@ -2309,7 +2472,10 @@
           "answer_relevancy": 0.24,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.55,
+          "latency_ms": 0.93,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（03_redis_eviction_and_ratelimit 第 2 页）：tcp-keepalive。定期探测僵死 TCP。\n依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（03_redi"
         },
         {
@@ -2330,7 +2496,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.5,
           "hallucinated": true,
-          "latency_ms": 0.58,
+          "latency_ms": 1.13,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（03_redis_eviction_and_ratelimit 第 1 页）：表 3-1 Redis 内存治理与限流保护参数规范表。\n依据 `runbooks_pdf/01_microservice_error_codes.pdf`（01_micros"
         },
         {
@@ -2351,7 +2520,10 @@
           "answer_relevancy": 0.36,
           "citation_precision": 0.5,
           "hallucinated": true,
-          "latency_ms": 0.55,
+          "latency_ms": 0.92,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（03_redis_eviction_and_ratelimit 第 2 页）：activedefrag。(碎片率>1.5)。\n依据 `runbooks_md/09_oncall_escalation_and_hitl_policy.md`（第 1 页，"
         },
         {
@@ -2371,7 +2543,10 @@
           "answer_relevancy": 0.25,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.67,
+          "latency_ms": 1.2,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/01_sla_slo_governance.md`（第 1 页，核心微服务 SLA / SLO 与告警分级治理规范 / 1. 服务可用性目标（SLO））：服务名称=api-gateway；月度 SLA 目标=99.99%；P99 延迟 SLO=<= 120ms；5xx 错误率红线=< 0.05%；错误预算（每月）=4.32 分"
         },
         {
@@ -2392,7 +2567,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.68,
+          "latency_ms": 1.3,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/01_sla_slo_governance.md`（第 1 页，核心微服务 SLA / SLO 与告警分级治理规范 / 1. 服务可用性目标（SLO））：服务名称=api-gateway；月度 SLA 目标=99.99%；P99 延迟 SLO=<= 120ms；5xx 错误率红线=< 0.05%；错误预算（每月）=4.32 分"
         },
         {
@@ -2412,7 +2590,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.64,
+          "latency_ms": 1.25,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/04_postmortem_redis_hotkey_breakdown.md`（故障复盘 PM-2026-02：inventory-service 热点 Key 过期引发缓存击穿 / 1. 故障概览）：影响服务**：`inventory-service`、`order-service`。故障现象**：促销整点开启后 8 秒内"
         },
         {
@@ -2432,7 +2613,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.63,
+          "latency_ms": 1.33,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（04_k8s_pod_oom_eviction_guide 第 1 页）：表 4-1 Kubernetes 容器异常状态与探针关键参数对照表。标准排查与修复步骤。"
         },
         {
@@ -2453,7 +2637,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.61,
+          "latency_ms": 1.23,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（04_k8s_pod_oom_eviction_guide 第 1 页）：表 4-1 Kubernetes 容器异常状态与探针关键参数对照表。\n依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（04_k"
         },
         {
@@ -2474,7 +2661,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.59,
+          "latency_ms": 0.84,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（04_k8s_pod_oom_eviction_guide 第 1 页）：表 4-1 Kubernetes 容器异常状态与探针关键参数对照表。\n依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（04_k"
         },
         {
@@ -2495,7 +2685,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.59,
+          "latency_ms": 0.75,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（04_k8s_pod_oom_eviction_guide 第 1 页）：Kubernetes Pod 驱逐、OOMKilled 与探针配置排障手册。\n依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（"
         },
         {
@@ -2516,7 +2709,10 @@
           "answer_relevancy": 0.3333,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.76,
+          "latency_ms": 0.83,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（04_k8s_pod_oom_eviction_guide 第 2 页）：pid.available。podPidsLimit=20。48 防止单 Pod 拖垮节点。MaxUnavailable。滚动更新不可用上限。\n依据 `runbooks_pdf/04"
         },
         {
@@ -2538,7 +2734,10 @@
           "answer_relevancy": 0.48,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.71,
+          "latency_ms": 1.15,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（04_k8s_pod_oom_eviction_guide 第 1 页）：表 4-1 Kubernetes 容器异常状态与探针关键参数对照表。\n依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（04_k"
         },
         {
@@ -2558,7 +2757,10 @@
           "answer_relevancy": 0.6667,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 0.7,
+          "latency_ms": 1.1,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（05_kafka_lag_rebalance_manual 第 1 页）：生产集群关键交易 Topic 必须保障副本高可用：replication.factor >=。3、acks=all、min.insync.replicas=2，并关闭非干净选主。表 "
         },
         {
@@ -2579,7 +2781,10 @@
           "answer_relevancy": 0.6667,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.69,
+          "latency_ms": 1.02,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（05_kafka_lag_rebalance_manual 第 1 页）：表 5-1 Kafka Consumer 与 Producer 核心调优参数基准表。\n依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.p"
         },
         {
@@ -2599,7 +2804,10 @@
           "answer_relevancy": 0.5,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 0.73,
+          "latency_ms": 0.98,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（05_kafka_lag_rebalance_manual 第 1 页）：生产集群关键交易 Topic 必须保障副本高可用：replication.factor >=。3、acks=all、min.insync.replicas=2，并关闭非干净选主。表 "
         },
         {
@@ -2621,7 +2829,10 @@
           "answer_relevancy": 0.5,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 0.85,
+          "latency_ms": 1.02,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/03_postmortem_db_pool_exhaustion.md`（故障复盘 PM-2026-01：order-service 数据库连接池耗尽导致下单 P99 飙升 / 2. 根因分析）：2. `order-service` 未设置合理的数据库 `statement_timeout`，且接口层将报表导出查询与核心下单交"
         },
         {
@@ -2643,7 +2854,10 @@
           "answer_relevancy": 0.25,
           "citation_precision": 0.6667,
           "hallucinated": true,
-          "latency_ms": 0.96,
+          "latency_ms": 1.46,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/05_postmortem_payment_timeout_cascade.md`（故障复盘 PM-2026-03：payment-gateway 下游超时未隔离引发全链路雪崩 / 1. 故障概览）：影响服务**：`payment-gateway` -> `order-service` -> `api-gateway`。故障现"
         },
         {
@@ -2664,7 +2878,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 0.6,
+          "latency_ms": 0.88,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/04_postmortem_redis_hotkey_breakdown.md`（故障复盘 PM-2026-02：inventory-service 热点 Key 过期引发缓存击穿 / 3. 止血措施与长期整改）：应急止血**：通过配置中心紧急下发 `sku:hot:9001` 本地二级缓存（Caffeine，TTL 5 秒）"
         },
         {
@@ -2685,7 +2902,10 @@
           "answer_relevancy": 0.3333,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.67,
+          "latency_ms": 1.07,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/04_postmortem_redis_hotkey_breakdown.md`（故障复盘 PM-2026-02：inventory-service 热点 Key 过期引发缓存击穿 / 2. 根因分析）：1. 主推爆款 SKU `sku:hot:9001` 的 Redis 缓存设置了固定 TTL（3600s），恰在整点并发高达"
         },
         {
@@ -2706,7 +2926,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 0.64,
+          "latency_ms": 0.87,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（03_redis_eviction_and_ratelimit 第 1 页）：Redis 内存淘汰、热点 Key 治理与限流规范手册。Redis 在系统中承担商品库存热点缓存、分布式锁与令牌桶限流三类职责。阻塞会直接引发缓存雪崩。库存缓存集群与分布式锁"
         },
         {
@@ -2728,7 +2951,10 @@
           "answer_relevancy": 0.75,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 0.68,
+          "latency_ms": 1.07,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/05_postmortem_payment_timeout_cascade.md`（故障复盘 PM-2026-03：payment-gateway 下游超时未隔离引发全链路雪崩 / 1. 故障概览）：影响服务**：`payment-gateway` -> `order-service` -> `api-gateway`。故障现"
         },
         {
@@ -2750,7 +2976,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 0.6,
+          "latency_ms": 1.06,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/06_payment_gateway_resilience_sop.pdf`（06_payment_gateway_resilience_sop 第 1 页）：50 且失败率（含超时与 5xx）超过 25%。时，断路器自动切换至 OPEN 状态持续 30 秒，期间直接快速失败返回 ERR-4003 并写入异步对账表。以上自动"
         },
         {
@@ -2770,7 +2999,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.86,
+          "latency_ms": 1.1,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/06_postmortem_worker_oom_loop.md`（故障复盘 PM-2026-04：report-worker 批量导出未分页引发容器 OOMKilled 循环 / 1. 故障概览）：影响服务**：`report-worker`。故障现象**：每日凌晨对账报表任务执行后，容器连续 6 次触发 `OOMKille"
         },
         {
@@ -2790,7 +3022,10 @@
           "answer_relevancy": 0.75,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.66,
+          "latency_ms": 0.88,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（04_k8s_pod_oom_eviction_guide 第 2 页）：关键原则：livenessProbe 严禁耦合外部数据库或下游 HTTP 探活，否则下游抖动会导致全集群 Pod。优雅下线顺序：preStop 等待 10 秒让入口网关摘除 Endp"
         },
         {
@@ -2811,7 +3046,10 @@
           "answer_relevancy": 0.5,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 0.71,
+          "latency_ms": 0.99,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/07_postmortem_config_drift_502.md`（故障复盘 PM-2026-05：api-gateway 配置中心路由权重漂移引发 502 / 1. 故障概览）：故障现象**：一次灰度发布操作后 1 分钟内，入口网关 502 Bad Gateway 比例飙升至 34%，日志高频出现 `ERR-1005`（u"
         },
         {
@@ -2832,7 +3070,10 @@
           "answer_relevancy": 0.6667,
           "citation_precision": 0.5,
           "hallucinated": false,
-          "latency_ms": 0.59,
+          "latency_ms": 0.87,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/07_config_center_drift_and_502_sop.pdf`（07_config_center_drift_and_502_sop 第 1 页）：提交配置回滚审批（HIGH。回滚验证标准：执行配置回滚后 60 秒内，api-gateway 5xx 错误率应回落至 0.1% 以下，P99。\n依据 `runbo"
         },
         {
@@ -2854,7 +3095,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 0.76,
+          "latency_ms": 1.05,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/08_postmortem_kafka_consumer_lag.md`（故障复盘 PM-2026-06：notification-consumer 反复 Rebalance 引发百万级消息积压 / 3. 止血措施与长期整改）：应急止血**：将 `max.poll.records` 调降至 `50`，将 `notificati"
         },
         {
@@ -2874,7 +3118,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.63,
+          "latency_ms": 1.7,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（05_kafka_lag_rebalance_manual 第 2 页）：积压止血三步法：1) 确认消费逻辑是否卡在下游同步超时；2) 调低 max.poll.records。并扩容至与分区数相等；3) 对毒丸消息隔离写入死信队列 DLQ。注意：消费者实例"
         },
         {
@@ -2895,7 +3142,10 @@
           "answer_relevancy": 0.8,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 0.76,
+          "latency_ms": 1.29,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/02_release_rollback_sop.md`（灰度发布、金丝雀校验与一键回滚 SOP / 3. 回滚执行与 HITL 审批边界）：只读诊断（LOW 风险，自动放行）**：查日志、查指标库、比对发布历史 `deployments`、拉取路由配置差异。版本回滚与重启（HIGH 风险，强制 HITL 人工审批）**：执行 "
         },
         {
@@ -2915,7 +3165,10 @@
           "answer_relevancy": 0.25,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.62,
+          "latency_ms": 0.92,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/09_oncall_escalation_and_hitl_policy.md`（值班响应与自动化运维 HITL 风险分级审批规范 / 2. 只读 SQL 安全边界）：自动化诊断 Agent 访问监控数据库时，必须通过 SQL AST 静态白名单校验：。自动追加 `LIMIT 200` 防止全表扫描撑爆上下文；。"
         },
         {
@@ -2935,7 +3188,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.72,
+          "latency_ms": 0.96,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/09_oncall_escalation_and_hitl_policy.md`（值班响应与自动化运维 HITL 风险分级审批规范 / 3. Agent 步数与循环熔断规则）：为防止故障排障 Agent 在异常环境下死循环消耗过多 Token：。单次诊断任务最大推理步数上限为 `8` 步，最大工具调用次数为 `10` 次；。若"
         },
         {
@@ -2956,7 +3212,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 0.56,
+          "latency_ms": 0.81,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/01_sla_slo_governance.md`（核心微服务 SLA / SLO 与告警分级治理规范 / 2. 告警级别与响应时限）：P0（灾难级）**：核心交易不可用、5xx 超过 5%、资金风险或全站 502。要求 **5 分钟内响应**、15 分钟内给出止血方案、30 分钟内恢复核心链路，并在 24 小时内输出故障复盘"
         },
         {
@@ -2977,7 +3236,10 @@
           "answer_relevancy": 0.25,
           "citation_precision": 0.5,
           "hallucinated": true,
-          "latency_ms": 0.5,
+          "latency_ms": 0.76,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/02_release_rollback_sop.md`（灰度发布、金丝雀校验与一键回滚 SOP / 2. 自动与人工回滚触发条件）：出现以下任意一条立即停止发布并启动回滚流程：。核心接口 P99 延迟较发布前基线飙升超过 `2 倍` 且持续 3 分钟；。\n依据 `runbooks_pdf/01_microservice_err"
         },
         {
@@ -2997,7 +3259,10 @@
           "answer_relevancy": 0.6667,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.57,
+          "latency_ms": 0.8,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/06_payment_gateway_resilience_sop.pdf`（06_payment_gateway_resilience_sop 第 1 页）：120s / 300s 阶梯反查渠道最终状态，严禁直接对未知态订单自动重复扣款。人工介入条件：若主备两家支付渠道同时熔断超过 5 分钟，值班工程师须在 3 分钟内通知"
         },
         {
@@ -3019,7 +3284,10 @@
           "answer_relevancy": 0.6667,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 0.74,
+          "latency_ms": 0.87,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（02_db_connection_pool_tuning 第 2 页）：单排序/哈希操作内存上限，设过大易。调优铁律：应用总连接数 = 实例数 x maximumPoolSize，经 PgBouncer 复用后不得超过。\n依据 `runbooks_pdf/0"
         },
         {
@@ -3039,7 +3307,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.58,
+          "latency_ms": 1.03,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/02_release_rollback_sop.md`（灰度发布、金丝雀校验与一键回滚 SOP / 1. 标准发布阶段）：3. **分批扩量阶段**：按 `5% -> 25% -> 50% -> 100%` 推进，每阶段至少停留 5 分钟并观察关键监控面板。"
         },
         {
@@ -3059,7 +3330,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 0.7,
+          "latency_ms": 1.11,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（04_k8s_pod_oom_eviction_guide 第 1 页）：Kubernetes Pod 驱逐、OOMKilled 与探针配置排障手册。容器化部署环境下，内存限制配置不当、临时存储打满或存活探针过于激进都会导致 Pod 频繁重启与服务不可用。"
         },
         {
@@ -3081,7 +3355,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 0.67,
+          "latency_ms": 1.11,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/07_config_center_drift_and_502_sop.pdf`（07_config_center_drift_and_502_sop 第 1 页）：10s）必须大于下游服务内部处理超时（8s）；上游服务 HTTP Keep-Alive。超时（75s）必须大于网关到上游的连接空闲超时（60s），避免复用已关闭的"
         },
         {
@@ -3103,7 +3380,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.6667,
           "hallucinated": true,
-          "latency_ms": 0.65,
+          "latency_ms": 1.05,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/08_postmortem_kafka_consumer_lag.md`（故障复盘 PM-2026-06：notification-consumer 反复 Rebalance 引发百万级消息积压 / 3. 止血措施与长期整改）：应急止血**：将 `max.poll.records` 调降至 `50`，将 `notificati"
         },
         {
@@ -3125,7 +3405,10 @@
           "answer_relevancy": 0.75,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 0.72,
+          "latency_ms": 0.96,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/04_postmortem_redis_hotkey_breakdown.md`（故障复盘 PM-2026-02：inventory-service 热点 Key 过期引发缓存击穿 / 1. 故障概览）：影响服务**：`inventory-service`、`order-service`。故障现象**：促销整点开启后 8 秒内"
         },
         {
@@ -3147,7 +3430,10 @@
           "answer_relevancy": 0.6667,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 0.7,
+          "latency_ms": 1.03,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/06_postmortem_worker_oom_loop.md`（故障复盘 PM-2026-04：report-worker 批量导出未分页引发容器 OOMKilled 循环 / 3. 止血措施与长期整改）：应急止血**：先暂停该超大报表任务 ID，随后通过 HITL 审批临时将 `report-worker` 内存配额由 "
         },
         {
@@ -3167,7 +3453,10 @@
           "answer_relevancy": 0.75,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 0.89,
+          "latency_ms": 1.5,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（05_kafka_lag_rebalance_manual 第 1 页）：生产集群关键交易 Topic 必须保障副本高可用：replication.factor >=。3、acks=all、min.insync.replicas=2，并关闭非干净选主。表 "
         },
         {
@@ -3187,7 +3476,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.55,
+          "latency_ms": 0.91,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/07_postmortem_config_drift_502.md`（故障复盘 PM-2026-05：api-gateway 配置中心路由权重漂移引发 502 / 3. 止血措施与长期整改）：3. 将配置快照哈希漂移检测接入巡检探针，每 30 秒校验一次。"
         },
         {
@@ -3208,7 +3500,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 0.67,
+          "latency_ms": 1.06,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/02_release_rollback_sop.md`（灰度发布、金丝雀校验与一键回滚 SOP / 3. 回滚执行与 HITL 审批边界）：版本回滚与重启（HIGH 风险，强制 HITL 人工审批）**：执行 `rollback_release`、`restart_service`、`scale_replicas` 前必须生成"
         },
         {
@@ -3228,7 +3523,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.65,
+          "latency_ms": 0.96,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/01_sla_slo_governance.md`（核心微服务 SLA / SLO 与告警分级治理规范 / 2. 告警级别与响应时限）：P0（灾难级）**：核心交易不可用、5xx 超过 5%、资金风险或全站 502。要求 **5 分钟内响应**、15 分钟内给出止血方案、30 分钟内恢复核心链路，并在 24 小时内输出故障复盘"
         },
         {
@@ -3248,7 +3546,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.49,
+          "latency_ms": 0.76,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "参考 `runbooks_pdf/06_payment_gateway_resilience_sop.pdf` 相关内容：3500ms\n立即中断并计入熔断统计\n舱壁隔离\nbulkhead pool /\nqueue\ncore 32 / max 64\n/ q 100\n满队列直接拒绝保护上游线程\n熔断阈值\nwindow / minCalls\n/ errRate\n1"
         },
         {
@@ -3268,7 +3569,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.47,
+          "latency_ms": 0.59,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "参考 `runbooks_md/02_release_rollback_sop.md` 相关内容：- P99 延迟增幅不超过基线的 `20%`；\n   - 容器重启次数（Restarts）必须为 `0`，数据库连接池活跃率低于 `75%`。\n3. **分批扩量阶段**：按 `5% -> 25% -> 50% -> 100%` 推进，每阶段至少停留 5 分钟并"
         },
         {
@@ -3288,7 +3592,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.47,
+          "latency_ms": 0.59,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "参考 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf` 相关内容：，Python 批处理任务需限制单批处理记录数。\n遇到 OOMKilled (Exit Code 137) 时，应先核对 kubectl describe pod 的\nLast State 与 cgroup\nmemory.max，再结合指标库内存"
         },
         {
@@ -3308,7 +3615,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.51,
+          "latency_ms": 0.62,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "参考 `runbooks_pdf/01_microservice_error_codes.pdf` 相关内容：e\nP0\n不重试\nHikariCP 连接池活跃率\n100% 且等待超 3000ms\n排查慢 SQL\n持有长事务，必要时临时扩容连接上限\nERR-2003\norder-servi\nce\nP1\n退避重试2次\n数据库行锁等待超过\nlock_timeout "
         },
         {
@@ -3328,7 +3638,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.46,
+          "latency_ms": 0.58,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "参考 `runbooks_md/09_oncall_escalation_and_hitl_policy.md` 相关内容：| 记录 Trace Span 与参数摘要 |\n| **MEDIUM（受控观测/低影响）** | 导出诊断报告、触发只读线程快照、刷新本地只读缓存 | **可选**（默认记录告警群） | 记录操作人与变更前后状态 |\n| **HIGH（"
         },
         {
@@ -3348,7 +3661,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.48,
+          "latency_ms": 0.61,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "参考 `runbooks_pdf/06_payment_gateway_resilience_sop.pdf` 相关内容：DING，由对账调度器按 10s / 30s /\n120s / 300s 阶梯反查渠道最终状态，严禁直接对未知态订单自动重复扣款。\n人工介入条件：若主备两家支付渠道同时熔断超过 5 分钟，值班工程师须在 3 分钟内通知 P0 指挥群并按 "
         },
         {
@@ -3370,7 +3686,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.6,
+          "latency_ms": 0.75,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（01_microservice_error_codes 第 1 页）：所有 P0/P1 级别错误码触发后必须在 5。表 1-1 微服务全局错误码与标准处置对照表。ERR-1001。ERR-1002。\n依据 `runbooks_pdf/01_microservi"
         },
         {
@@ -3390,7 +3709,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.53,
+          "latency_ms": 0.69,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（01_microservice_error_codes 第 1 页）：微服务全局错误码与故障处置规范手册（V3.2）。本手册定义核心交易、库存、支付、网关与异步消费链路的标准化错误码，供一线值班与自动化诊断系统快速定位根因。错误码采用分段编码规则：ERR-1x"
         },
         {
@@ -3412,7 +3734,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.51,
+          "latency_ms": 0.61,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（01_microservice_error_codes 第 1 页）：微服务全局错误码与故障处置规范手册（V3.2）。本手册定义核心交易、库存、支付、网关与异步消费链路的标准化错误码，供一线值班与自动化诊断系统快速定位根因。错误码采用分段编码规则：ERR-1x"
         },
         {
@@ -3432,7 +3757,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.66,
+          "latency_ms": 0.87,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/07_config_center_drift_and_502_sop.pdf`（07_config_center_drift_and_502_sop 第 1 页）：配置变更守则：任何生产路由权重调整必须先在 5% 金丝雀流量观察 5 分钟且 5xx 增量 < 0.05%。"
         },
         {
@@ -3453,7 +3781,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.66,
+          "latency_ms": 0.87,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（02_db_connection_pool_tuning 第 1 页）：default_pool_size。\n依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（02_db_connection_pool_t"
         },
         {
@@ -3473,7 +3804,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.56,
+          "latency_ms": 0.64,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/09_oncall_escalation_and_hitl_policy.md`（值班响应与自动化运维 HITL 风险分级审批规范 / 3. Agent 步数与循环熔断规则）：若连续 2 次调用相同工具且入参完全一致并均报错，系统立即触发熔断保护并转交人工值班处理。"
         },
         {
@@ -3495,7 +3829,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.68,
+          "latency_ms": 0.73,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/06_postmortem_worker_oom_loop.md`（故障复盘 PM-2026-04：report-worker 批量导出未分页引发容器 OOMKilled 循环 / 2. 根因分析）：1. 报表导出接口一次性 `SELECT *` 拉取 30 天共 42 万条明细进入内存并组装 Excel Workbook，瞬"
         },
         {
@@ -3516,7 +3853,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.65,
+          "latency_ms": 0.76,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（05_kafka_lag_rebalance_manual 第 1 页）：间隔超限会被踢出消费组。等待心跳超时判定节点宕机。\n依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（05_kafka_lag_"
         },
         {
@@ -3537,7 +3877,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.58,
+          "latency_ms": 0.87,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/06_payment_gateway_resilience_sop.pdf`（06_payment_gateway_resilience_sop 第 1 页）：支付网关超时雪崩防御、熔断降级与异步对账 SOP。order-service 传导引发全站雪崩。熔断触发条件：在 10 秒滚动窗口内请求数不少于 50 且失败率（含超"
         },
         {
@@ -3559,7 +3902,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.67,
+          "latency_ms": 0.93,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（02_db_connection_pool_tuning 第 1 页）：表 2-1 连接池与 PostgreSQL 核心调优参数基准表。\n依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（05_kafka"
         },
         {
@@ -3580,7 +3926,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.59,
+          "latency_ms": 0.78,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（05_kafka_lag_rebalance_manual 第 2 页）：单分区批次缓冲区大小，需配合。\n依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（03_redis_eviction_and"
         },
         {
@@ -3602,7 +3951,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.69,
+          "latency_ms": 0.86,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/01_sla_slo_governance.md`（核心微服务 SLA / SLO 与告警分级治理规范 / 1. 服务可用性目标（SLO））：| 服务名称 | 月度 SLA 目标 | P99 延迟 SLO | 5xx 错误率红线 | 错误预算（每月） |。\n依据 `runbooks_pdf/04_k8s_pod_oom_evi"
         },
         {
@@ -3624,7 +3976,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.79,
+          "latency_ms": 0.7,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（02_db_connection_pool_tuning 第 2 页）：紧急止血顺序：先定位并终止阻塞源会话（pg_terminate_backend），再补建缺失索引，最后评估扩容连接池。\n依据 `runbooks_pdf/01_microservice_"
         },
         {
@@ -3644,7 +3999,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.67,
+          "latency_ms": 0.72,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/03_postmortem_db_pool_exhaustion.md`（故障复盘 PM-2026-01：order-service 数据库连接池耗尽导致下单 P99 飙升 / 3. 止血措施与长期整改）：3. 上线前将慢 SQL 扫描纳入 CI 门禁，禁止全表扫描 SQL 合入主干。"
         },
         {
@@ -3666,7 +4024,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.55,
+          "latency_ms": 0.68,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（05_kafka_lag_rebalance_manual 第 1 页）：无已提交位点时的起始消费策略。自动定时提交会在未处理完时提。\n依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（05_kafka"
         },
         {
@@ -3688,7 +4049,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.5,
+          "latency_ms": 0.61,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/06_payment_gateway_resilience_sop.pdf`（06_payment_gateway_resilience_sop 第 1 页）：时，断路器自动切换至 OPEN 状态持续 30 秒，期间直接快速失败返回 ERR-4003 并写入异步对账表。以上自动闭合恢复，否则重新打开 30 秒。\n依据 `ru"
         },
         {
@@ -3708,7 +4072,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.58,
+          "latency_ms": 0.67,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（02_db_connection_pool_tuning 第 1 页）：当 order-service 出现 db_pool_active 持续大于 90% 且等待队列飙升时，优先排查。"
         },
         {
@@ -3728,7 +4095,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.56,
+          "latency_ms": 0.67,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "参考 `runbooks_md/07_postmortem_config_drift_502.md` 相关内容：s）及 `preStop sleep 10s`；\n  3. 将配置快照哈希漂移检测接入巡检探针，每 30 秒校验一次。"
         },
         {
@@ -3748,7 +4118,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.41,
+          "latency_ms": 0.5,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "参考 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf` 相关内容：val.ms 以及下游 HTTP\n回调超时时间。\n生产集群关键交易 Topic 必须保障副本高可用：replication.factor >=\n3、acks=all、min.insync.replicas=2，并关闭非干净选主。\n表 5-1 Ka"
         }
       ]
@@ -3772,8 +4145,8 @@
         "refusal_f1": 0.0,
         "false_refusal_count": 0,
         "missed_refusal_count": 25,
-        "latency_p50_ms": 1.3,
-        "latency_p95_ms": 1.59,
+        "latency_p50_ms": 1.67,
+        "latency_p95_ms": 2.19,
         "by_category": {
           "crosspage_table": {
             "count": 30,
@@ -3811,7 +4184,12 @@
             "hallucination_rate": 1.0,
             "refusal_rate": 0.0
           }
-        }
+        },
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "total_tokens": 0,
+        "api_errors": 0,
+        "models_used": []
       },
       "bad_case_count": 39,
       "bad_cases": [
@@ -4302,7 +4680,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.71,
+          "latency_ms": 2.34,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-1001；所属模块=api-gateway；级别=P1；重试策略=幂等重试2次；典型根因与触发阈值=上游建连超时超过 1500ms；标准处置动作=检查上游 Pod 就绪探针与负载均"
         },
         {
@@ -4322,7 +4703,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.4,
+          "latency_ms": 2.09,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-1002；所属模块=api-gateway；级别=P2；重试策略=不重试；典型根因与触发阈值=请求体超过网关 10MB 限制；标准处置动作=指导调用方分片上传或切换对象存储直传；错"
         },
         {
@@ -4343,7 +4727,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.5,
           "hallucinated": false,
-          "latency_ms": 1.15,
+          "latency_ms": 1.77,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-1005；所属模块=api-gateway；级别=P0；重试策略=不重试；典型根因与触发阈值=配置中心路由权重漂移指向已下线节点引发 502；标准处置动作=比对路由快照版本并执行灰"
         },
         {
@@ -4363,7 +4750,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.4,
+          "latency_ms": 1.66,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-1008；所属模块=auth-service；级别=P1；重试策略=退避重试1次；典型根因与触发阈值=JWT 公钥缓存刷新失败导致验签报错；标准处置动作=核对密钥中心连通性并刷新本"
         },
         {
@@ -4384,7 +4774,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.16,
+          "latency_ms": 1.43,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-2001；所属模块=order-service；级别=P0；重试策略=不重试；典型根因与触发阈值=HikariCP 连接池活跃率 100% 且等待超 3000ms；标准处置动作=排"
         },
         {
@@ -4404,7 +4797,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.61,
+          "latency_ms": 2.01,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-2003；所属模块=order-service；级别=P1；重试策略=退避重试2次；典型根因与触发阈值=数据库行锁等待超过 lock_timeout 5000ms；标准处置动作=抓"
         },
         {
@@ -4424,7 +4820,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.36,
+          "latency_ms": 2.2,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-2006；所属模块=billing-db；级别=P1；重试策略=不重试；典型根因与触发阈值=主从复制延迟超过 10 秒触发读路由保护；标准处置动作=将核心强一致读请求临时切回主库并"
         },
         {
@@ -4444,7 +4843,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.48,
+          "latency_ms": 2.92,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-2009；所属模块=order-service；级别=P2；重试策略=退避重试3次；典型根因与触发阈值=唯一索引冲突或乐观锁版本号过期；标准处置动作=确认客户端幂等键重放逻辑并按业"
         },
         {
@@ -4465,7 +4867,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.5,
           "hallucinated": false,
-          "latency_ms": 1.19,
+          "latency_ms": 1.56,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=maximumPoolSize；所属组件=HikariCP；生产推荐值=32 (单实例)；告警红线=活跃 > 85%；过小/过大风险说明=过大导致 DB 上下文切换剧"
         },
         {
@@ -4485,7 +4890,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.28,
+          "latency_ms": 1.92,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=connectionTimeout；所属组件=HikariCP；生产推荐值=3000ms；告警红线=超时 > 5次/分；过小/过大风险说明=过大拖垮 Tomcat 线"
         },
         {
@@ -4505,7 +4913,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.14,
+          "latency_ms": 1.99,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=leakDetectionThreshold；所属组件=HikariCP；生产推荐值=15000ms；告警红线=任意触发告警；过小/过大风险说明=用于捕获归还泄漏连接"
         },
         {
@@ -4525,7 +4936,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.3,
+          "latency_ms": 1.83,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=maxLifetime；所属组件=HikariCP；生产推荐值=1800000ms；告警红线=建连报错突增；过小/过大风险说明=须比数据库/防火墙空闲断连短至少 60"
         },
         {
@@ -4545,7 +4959,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.3,
+          "latency_ms": 1.6,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=default_pool_size；所属组件=PgBouncer；生产推荐值=40 (transaction)；告警红线=等待 > 20；过小/过大风险说明=事务级复"
         },
         {
@@ -4566,7 +4983,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.3,
+          "latency_ms": 1.73,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（第 1-2 页，表 3-1 Redis 内存治理与限流保护参数规范表）：参数/策略项=maxmemory-policy (锁)；适用集群=lock-cluster；标准配置值=noeviction；触发红线=内存 > 75%；核心作用与误配后果=防止分"
         },
         {
@@ -4586,7 +5006,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.36,
+          "latency_ms": 2.55,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（第 1-2 页，表 3-1 Redis 内存治理与限流保护参数规范表）：参数/策略项=hotkey_qps_threshold；适用集群=inventory-cache；标准配置值=3000QPS/key；触发红线=单键 > 5000；核心作用与误配后"
         },
         {
@@ -4606,7 +5029,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.6,
+          "latency_ms": 2.11,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（第 1-2 页，表 3-1 Redis 内存治理与限流保护参数规范表）：参数/策略项=bigkey_size_limit；适用集群=全集群；标准配置值=String <= 10KB；触发红线=单键 > 1MB；核心作用与误配后果=大键序列化与删除阻塞单"
         },
         {
@@ -4626,7 +5052,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.26,
+          "latency_ms": 1.67,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（第 1-2 页，表 3-1 Redis 内存治理与限流保护参数规范表）：参数/策略项=slowlog-log-slower-than；适用集群=全集群；标准配置值=5000us (5ms)；触发红线=慢查询 > 20/分；核心作用与误配后果=捕获耗时命"
         },
         {
@@ -4646,7 +5075,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.24,
+          "latency_ms": 1.6,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（第 1-2 页，表 3-1 Redis 内存治理与限流保护参数规范表）：参数/策略项=lazyfree-lazy-eviction；适用集群=全集群；标准配置值=yes；触发红线=主线程抖动；核心作用与误配后果=异步线程释放大对象内存，降低 P99 尖"
         },
         {
@@ -4668,7 +5100,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 1.26,
+          "latency_ms": 1.92,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（Kubernetes Pod 驱逐、OOMKilled 与探针配置排障手册）：遇到 OOMKilled (Exit Code 137) 时，应先核对 kubectl describe pod 的 Last State 与 cgroupmemory.max，"
         },
         {
@@ -4688,7 +5123,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.2,
+          "latency_ms": 2.0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（第 1-2 页，表 4-1 Kubernetes 容器异常状态与探针关键参数对照表）：异常状态/参数项=Evicted(DiskPressure)；判定依据=节点磁盘 > 85%；推荐基线值=ephemeral <= 4Gi；风险级别=P1；常见根因分析="
         },
         {
@@ -4708,7 +5146,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.34,
+          "latency_ms": 1.8,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（第 1-2 页，表 4-1 Kubernetes 容器异常状态与探针关键参数对照表）：异常状态/参数项=NodeNotReady；判定依据=心跳超时 > 40s；推荐基线值=节点健康 100%；风险级别=P0；常见根因分析=宿主机网络抖动、kubelet "
         },
         {
@@ -4730,7 +5171,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 1.42,
+          "latency_ms": 1.74,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（第 1-2 页，表 5-1 Kafka Consumer 与 Producer 核心调优参数基准表）：参数名称=max.poll.interval.ms；作用端=Consumer；生产推荐值=300000ms (5m)；常见故障表现=反复 Rebalanc"
         },
         {
@@ -4752,7 +5196,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 1.36,
+          "latency_ms": 2.92,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（第 1-2 页，表 5-1 Kafka Consumer 与 Producer 核心调优参数基准表）：参数名称=max.poll.records；作用端=Consumer；生产推荐值=50 - 100；常见故障表现=处理超时/积压；调优原理说明=单次拉取过"
         },
         {
@@ -4772,7 +5219,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.53,
+          "latency_ms": 1.99,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（第 1-2 页，表 5-1 Kafka Consumer 与 Producer 核心调优参数基准表）：参数名称=heartbeat.interval.ms；作用端=Consumer；生产推荐值=3000ms；常见故障表现=心跳频繁超时；调优原理说明=后台心"
         },
         {
@@ -4793,7 +5243,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.5,
           "hallucinated": false,
-          "latency_ms": 1.33,
+          "latency_ms": 1.76,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（第 1-2 页，表 5-1 Kafka Consumer 与 Producer 核心调优参数基准表）：参数名称=enable.auto.commit；作用端=Consumer；生产推荐值=false；常见故障表现=消息丢失或重复；调优原理说明=自动定时提交"
         },
         {
@@ -4815,7 +5268,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 1.1,
+          "latency_ms": 2.05,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/05_postmortem_payment_timeout_cascade.md`（故障复盘 PM-2026-03：payment-gateway 下游超时未隔离引发全链路雪崩 / 2. 根因分析）：1. `payment-gateway` 对下游 HTTP 客户端未设置硬读取超时（原配置为 30 秒），且调用方 `order"
         },
         {
@@ -4837,7 +5293,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 1.16,
+          "latency_ms": 1.57,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/06_payment_gateway_resilience_sop.pdf`（支付网关超时雪崩防御、熔断降级与异步对账 SOP）：payment-gateway 是交易链路的核心外部依赖边界，下游渠道响应时间波动极易通过同步线程池向上游 order-service 传导引发全站雪崩。核心隔离指标：下游渠道连接超时固定 100"
         },
         {
@@ -4859,7 +5318,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 1.02,
+          "latency_ms": 1.22,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/06_payment_gateway_resilience_sop.pdf`（支付网关超时雪崩防御、熔断降级与异步对账 SOP）：payment-gateway 是交易链路的核心外部依赖边界，下游渠道响应时间波动极易通过同步线程池向上游 order-service 传导引发全站雪崩。熔断触发条件：在 10 秒滚动窗口内请求数"
         },
         {
@@ -4881,7 +5343,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 1.04,
+          "latency_ms": 1.34,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/06_payment_gateway_resilience_sop.pdf`（支付网关超时雪崩防御、熔断降级与异步对账 SOP）：payment-gateway 是交易链路的核心外部依赖边界，下游渠道响应时间波动极易通过同步线程池向上游 order-service 传导引发全站雪崩。熔断触发条件：在 10 秒滚动窗口内请求数"
         },
         {
@@ -4902,7 +5367,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.5,
           "hallucinated": false,
-          "latency_ms": 0.84,
+          "latency_ms": 1.2,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/06_payment_gateway_resilience_sop.pdf`（支付网关超时雪崩防御、熔断降级与异步对账 SOP）：核心隔离指标：下游渠道连接超时固定 1000ms、读取超时固定 3500ms；独立线程池核心线程 32、最大 64、队列容量 100，严禁使用无界队列。熔断触发条件：在 10 秒滚动窗口内请求数不"
         },
         {
@@ -4924,7 +5392,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 1.31,
+          "latency_ms": 1.37,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/07_config_center_drift_and_502_sop.pdf`（配置中心漂移检测、网关 502/504 排障与紧急回滚手册）：api-gateway 接入层出现大面积 HTTP 502 Bad Gateway 或 504 GatewayTimeout 时，常见原因包括：配置中心路由权重漂移指向已摘除实例、上游"
         },
         {
@@ -4944,7 +5415,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 1.19,
+          "latency_ms": 1.4,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/07_config_center_drift_and_502_sop.pdf`（配置中心漂移检测、网关 502/504 排障与紧急回滚手册）：api-gateway 接入层出现大面积 HTTP 502 Bad Gateway 或 504 GatewayTimeout 时，常见原因包括：配置中心路由权重漂移指向已摘除实例、上游"
         },
         {
@@ -4964,7 +5438,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.24,
+          "latency_ms": 1.64,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/01_sla_slo_governance.md`（第 1 页，核心微服务 SLA / SLO 与告警分级治理规范 / 1. 服务可用性目标（SLO））：服务名称=api-gateway；月度 SLA 目标=99.99%；P99 延迟 SLO=<= 120ms；5xx 错误率红线=< 0.05%；错误预算（每月）=4.32 分"
         },
         {
@@ -4984,7 +5461,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.15,
+          "latency_ms": 1.29,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/01_sla_slo_governance.md`（核心微服务 SLA / SLO 与告警分级治理规范 / 3. 错误预算耗尽冻结规则）：当某一核心服务当月错误预算消耗超过 **80%** 时，自动触发「非应急发布冻结」：暂停所有非故障修复类功能上线，研发团队优先投入稳定性专项治理（慢 SQL、索引、限流、熔断与压测回归）。"
         },
         {
@@ -5006,7 +5486,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 1.03,
+          "latency_ms": 1.6,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/07_config_center_drift_and_502_sop.pdf`（配置中心漂移检测、网关 502/504 排障与紧急回滚手册）：回滚验证标准：执行配置回滚后 60 秒内，api-gateway 5xx 错误率应回落至 0.1% 以下，P99 延迟回落至 150ms 以下。配置变更守则：任何生产路由权重调整必须先"
         },
         {
@@ -5026,7 +5509,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.46,
+          "latency_ms": 2.18,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-3001；所属模块=inventory-service；级别=P1；重试策略=不重试；典型根因与触发阈值=Redis 单节点内存使用率超过 90% 触发逐出；标准处置动作=扫描 B"
         },
         {
@@ -5046,7 +5532,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.3,
+          "latency_ms": 1.62,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-3002；所属模块=inventory-service；级别=P0；重试策略=降级本地缓存；典型根因与触发阈值=热点 Key 过期瞬间并发穿透超 8000 QPS；标准处置动作=启"
         },
         {
@@ -5066,7 +5555,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.34,
+          "latency_ms": 1.59,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-3005；所属模块=session-cache；级别=P2；重试策略=重试1次；典型根因与触发阈值=Redis 主从切换窗口内出现 READONLY 报错；标准处置动作=等待哨兵 "
         },
         {
@@ -5086,7 +5578,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.45,
+          "latency_ms": 1.79,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-4001；所属模块=payment-gateway；级别=P1；重试策略=退避重试2次；典型根因与触发阈值=渠道验签失败或证书 7 天内过期；标准处置动作=核对商户证书指纹并切换至"
         },
         {
@@ -5107,7 +5602,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.34,
+          "latency_ms": 1.85,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-4003；所属模块=payment-gateway；级别=P0；重试策略=熔断转异步；典型根因与触发阈值=下游银行通道 P99 超 4000ms 且错误率超 25%；标准处置动作="
         },
         {
@@ -5129,7 +5627,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 1.42,
+          "latency_ms": 1.73,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-5001；所属模块=report-worker；级别=P0；重试策略=不自动重试；典型根因与触发阈值=容器内存触及 cgrouplimits 被 OOMKilled(137)；标准"
         },
         {
@@ -5149,7 +5650,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.57,
+          "latency_ms": 1.81,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-6002；所属模块=notification-consumer；级别=P1；重试策略=人工确认重放；典型根因与触发阈值=单批消费超 max.poll.interval.ms 300"
         },
         {
@@ -5169,7 +5673,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.39,
+          "latency_ms": 1.73,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-6004；所属模块=audit-consumer；级别=P2；重试策略=转入死信队列；典型根因与触发阈值=反序列化 Schema 版本不兼容连续失败 3 次；标准处置动作=隔离异常"
         },
         {
@@ -5189,7 +5696,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.39,
+          "latency_ms": 1.8,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=reserve_pool_size；所属组件=PgBouncer；生产推荐值=10；告警红线=被借用 > 30s；过小/过大风险说明=应急缓冲池，持续被占用说明主池容"
         },
         {
@@ -5210,7 +5720,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.44,
+          "latency_ms": 1.73,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=max_connections；所属组件=PostgreSQL；生产推荐值=500；告警红线=已用 > 80%；过小/过大风险说明=单机连接上限，每连接约消耗 8-1"
         },
         {
@@ -5231,7 +5744,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.5,
           "hallucinated": false,
-          "latency_ms": 1.21,
+          "latency_ms": 1.48,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=statement_timeout；所属组件=PostgreSQL；生产推荐值=8000ms；告警红线=取消 > 10次/分；过小/过大风险说明=强制终止失控慢 SQ"
         },
         {
@@ -5251,7 +5767,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.38,
+          "latency_ms": 1.75,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=lock_timeout；所属组件=PostgreSQL；生产推荐值=5000ms；告警红线=锁等待超时；过小/过大风险说明=防止 DDL 或大更新长时间阻塞后续读写"
         },
         {
@@ -5272,7 +5791,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.5,
           "hallucinated": false,
-          "latency_ms": 1.53,
+          "latency_ms": 1.96,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=idle_in_transaction_session_timeout；所属组件=PostgreSQL；生产推荐值=30000ms；告警红线=任意触发；过小/过大风险"
         },
         {
@@ -5292,7 +5814,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.29,
+          "latency_ms": 1.77,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=work_mem；所属组件=PostgreSQL；生产推荐值=16MB；告警红线=临时文件激增；过小/过大风险说明=单排序/哈希操作内存上限，设过大易 引发 OOM；"
         },
         {
@@ -5312,7 +5837,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.43,
+          "latency_ms": 1.91,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=shared_buffers；所属组件=PostgreSQL；生产推荐值=物理内存 25%；告警红线=缓存命中 < 95%；过小/过大风险说明=核心共享页缓存，通常不"
         },
         {
@@ -5332,7 +5860,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.27,
+          "latency_ms": 1.63,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（第 1-2 页，表 3-1 Redis 内存治理与限流保护参数规范表）：参数/策略项=tcp-keepalive；适用集群=全集群；标准配置值=60s；触发红线=死连接累积；核心作用与误配后果=定期探测僵死 TCP 连接并回收文件描述符；应急调整手段="
         },
         {
@@ -5354,7 +5885,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 1.29,
+          "latency_ms": 1.58,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（第 1-2 页，表 3-1 Redis 内存治理与限流保护参数规范表）：参数/策略项=timeout；适用集群=全集群；标准配置值=300s；触发红线=连接数 > 80%；核心作用与误配后果=自动断开长期空闲客户端连接释放槽位；应急调整手段=CONFI"
         },
         {
@@ -5375,7 +5909,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.48,
+          "latency_ms": 1.85,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（第 1-2 页，表 3-1 Redis 内存治理与限流保护参数规范表）：参数/策略项=activedefrag；适用集群=cache-cluster；标准配置值=yes (碎片率>1.5)；触发红线=mem_frag > 1.8；核心作用与误配后果=在"
         },
         {
@@ -5395,7 +5932,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.59,
+          "latency_ms": 1.82,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（第 1-2 页，表 3-1 Redis 内存治理与限流保护参数规范表）：参数/策略项=token_bucket_burst；适用集群=api-gateway；标准配置值=2000req/s；触发红线=限流拒绝 > 5%；核心作用与误配后果=令牌桶突发容"
         },
         {
@@ -5415,7 +5955,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.46,
+          "latency_ms": 1.79,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（第 1-2 页，表 3-1 Redis 内存治理与限流保护参数规范表）：参数/策略项=sliding_window_sec；适用集群=api-gateway；标准配置值=60s；触发红线=单 IP > 600次；核心作用与误配后果=滑动窗口精细防刷，防"
         },
         {
@@ -5435,7 +5978,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.42,
+          "latency_ms": 1.94,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（第 1-2 页，表 3-1 Redis 内存治理与限流保护参数规范表）：参数/策略项=circuit_breaker_error_rate；适用集群=inventory-service；标准配置值=30% (10s窗)；触发红线=连续触发 3 窗；核心"
         },
         {
@@ -5455,7 +6001,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.43,
+          "latency_ms": 1.91,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（第 1-2 页，表 4-1 Kubernetes 容器异常状态与探针关键参数对照表）：异常状态/参数项=livenessProbe.failureThreshold；判定依据=连续失败触发重启；推荐基线值=3 次 (间隔 10s)；风险级别=P1；常见根因"
         },
         {
@@ -5475,7 +6024,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.42,
+          "latency_ms": 1.86,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（第 1-2 页，表 4-1 Kubernetes 容器异常状态与探针关键参数对照表）：异常状态/参数项=readinessProbe.periodSeconds；判定依据=摘除流量检测周期；推荐基线值=5s；风险级别=P1；常见根因分析=过长导致故障实例持"
         },
         {
@@ -5495,7 +6047,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.42,
+          "latency_ms": 1.9,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（第 1-2 页，表 4-1 Kubernetes 容器异常状态与探针关键参数对照表）：异常状态/参数项=startupProbe.failureThreshold；判定依据=慢启动宽限次数；推荐基线值=18 次 (90s总窗)；风险级别=P2；常见根因分析"
         },
         {
@@ -5515,7 +6070,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.31,
+          "latency_ms": 2.01,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（第 1-2 页，表 4-1 Kubernetes 容器异常状态与探针关键参数对照表）：异常状态/参数项=terminationGracePeriodSeconds；判定依据=优雅停机宽限期；推荐基线值=45s；风险级别=P1；常见根因分析=过短会强制 SI"
         },
         {
@@ -5535,7 +6093,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.4,
+          "latency_ms": 1.88,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（第 1-2 页，表 4-1 Kubernetes 容器异常状态与探针关键参数对照表）：异常状态/参数项=pid.available；判定依据=节点进程数阈值；推荐基线值=< 10% 触发驱逐；风险级别=P2；常见根因分析=线程泄漏或子进程未回收耗尽宿主 机"
         },
         {
@@ -5555,7 +6116,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.33,
+          "latency_ms": 1.92,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（第 1-2 页，表 4-1 Kubernetes 容器异常状态与探针关键参数对照表）：异常状态/参数项=MaxUnavailable (PDB)；判定依据=滚动更新不可用上限；推荐基线值=25% (至少留2副本)；风险级别=P1；常见根因分析=配置过大导致"
         },
         {
@@ -5576,7 +6140,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.28,
+          "latency_ms": 1.74,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（Kafka 消费积压、分区再平衡与生产者参数调优手册）：异步事件总线（订单通知、风控审计、对账补偿）高度依赖 Kafka 稳定消费。生产集群关键交易 Topic 必须保障副本高可用：replication.factor >= 3、acks=all、min."
         },
         {
@@ -5596,7 +6163,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.58,
+          "latency_ms": 1.99,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（第 1-2 页，表 5-1 Kafka Consumer 与 Producer 核心调优参数基准表）：参数名称=compression.type；作用端=Producer；生产推荐值=lz4；常见故障表现=网卡带宽打满；调优原理说明=压缩批次降低网络与磁盘"
         },
         {
@@ -5617,7 +6187,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.73,
+          "latency_ms": 2.19,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（第 1-2 页，表 5-1 Kafka Consumer 与 Producer 核心调优参数基准表）：参数名称=unclean.leader.election.enable；作用端=Broker；生产推荐值=false；常见故障表现=主副本切换丢数据；调优"
         },
         {
@@ -5638,7 +6211,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.45,
+          "latency_ms": 2.06,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/03_postmortem_db_pool_exhaustion.md`（故障复盘 PM-2026-01：order-service 数据库连接池耗尽导致下单 P99 飙升 / 2. 根因分析）：1. 运营活动上线新增「按商户+时间窗+状态」组合筛选需求，对应 SQL 在 `orders` 表缺少 `(merchant_id,"
         },
         {
@@ -5659,7 +6235,10 @@
           "answer_relevancy": 0.25,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 1.7,
+          "latency_ms": 2.4,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/03_postmortem_db_pool_exhaustion.md`（故障复盘 PM-2026-01：order-service 数据库连接池耗尽导致下单 P99 飙升 / 2. 根因分析）：1. 运营活动上线新增「按商户+时间窗+状态」组合筛选需求，对应 SQL 在 `orders` 表缺少 `(merchant_id,"
         },
         {
@@ -5679,7 +6258,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.11,
+          "latency_ms": 1.52,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/04_postmortem_redis_hotkey_breakdown.md`（故障复盘 PM-2026-02：inventory-service 热点 Key 过期引发缓存击穿 / 3. 止血措施与长期整改）：应急止血**：通过配置中心紧急下发 `sku:hot:9001` 本地二级缓存（Caffeine，TTL 5 秒）"
         },
         {
@@ -5700,7 +6282,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.51,
+          "latency_ms": 2.02,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/04_postmortem_redis_hotkey_breakdown.md`（故障复盘 PM-2026-02：inventory-service 热点 Key 过期引发缓存击穿 / 2. 根因分析）：1. 主推爆款 SKU `sku:hot:9001` 的 Redis 缓存设置了固定 TTL（3600s），恰在整点并发高达"
         },
         {
@@ -5722,7 +6307,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 1.25,
+          "latency_ms": 1.71,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（Redis 内存淘汰、热点 Key 治理与限流规范手册）：Redis 在系统中承担商品库存热点缓存、分布式锁与令牌桶限流三类职责。错误淘汰策略或大 Key 阻塞会直接引发缓存雪崩。库存缓存集群与分布式锁集群必须物理隔离：缓存集群允许使用 allkeys"
         },
         {
@@ -5744,7 +6332,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.33,
+          "latency_ms": 1.76,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/05_postmortem_payment_timeout_cascade.md`（故障复盘 PM-2026-03：payment-gateway 下游超时未隔离引发全链路雪崩 / 1. 故障概览）：影响服务**：`payment-gateway` -> `order-service` -> `api-gateway`。故障现"
         },
         {
@@ -5765,7 +6356,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.06,
+          "latency_ms": 1.42,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/06_payment_gateway_resilience_sop.pdf`（支付网关超时雪崩防御、熔断降级与异步对账 SOP）：核心隔离指标：下游渠道连接超时固定 1000ms、读取超时固定 3500ms；独立线程池核心线程 32、最大 64、队列容量 100，严禁使用无界队列。熔断触发条件：在 10 秒滚动窗口内请求数不"
         },
         {
@@ -5785,7 +6379,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 1.38,
+          "latency_ms": 1.76,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/06_postmortem_worker_oom_loop.md`（故障复盘 PM-2026-04：report-worker 批量导出未分页引发容器 OOMKilled 循环 / 1. 故障概览）：影响服务**：`report-worker`。故障现象**：每日凌晨对账报表任务执行后，容器连续 6 次触发 `OOMKille"
         },
         {
@@ -5806,7 +6403,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.19,
+          "latency_ms": 1.56,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（Kubernetes Pod 驱逐、OOMKilled 与探针配置排障手册（第 2 页说明））：关键原则：livenessProbe 严禁耦合外部数据库或下游 HTTP 探活，否则下游抖动会导致全集群 Pod 连锁自杀重启。优雅下线顺序：preStop 等"
         },
         {
@@ -5827,7 +6427,10 @@
           "answer_relevancy": 0.5,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.51,
+          "latency_ms": 1.76,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/07_postmortem_config_drift_502.md`（故障复盘 PM-2026-05：api-gateway 配置中心路由权重漂移引发 502 / 1. 故障概览）：故障现象**：一次灰度发布操作后 1 分钟内，入口网关 502 Bad Gateway 比例飙升至 34%，日志高频出现 `ERR-1005`（u"
         },
         {
@@ -5848,7 +6451,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.5,
           "hallucinated": false,
-          "latency_ms": 1.19,
+          "latency_ms": 1.42,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/07_config_center_drift_and_502_sop.pdf`（配置中心漂移检测、网关 502/504 排障与紧急回滚手册）：api-gateway 接入层出现大面积 HTTP 502 Bad Gateway 或 504 GatewayTimeout 时，常见原因包括：配置中心路由权重漂移指向已摘除实例、上游"
         },
         {
@@ -5869,7 +6475,10 @@
           "answer_relevancy": 0.5,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.42,
+          "latency_ms": 1.86,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/08_postmortem_kafka_consumer_lag.md`（故障复盘 PM-2026-06：notification-consumer 反复 Rebalance 引发百万级消息积压 / 3. 止血措施与长期整改）：应急止血**：将 `max.poll.records` 调降至 `50`，将 `notificati"
         },
         {
@@ -5889,7 +6498,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 1.35,
+          "latency_ms": 1.76,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（Kafka 消费积压、分区再平衡与生产者参数调优手册（第 2 页说明））：积压止血三步法：1) 确认消费逻辑是否卡在下游同步超时；2) 调低 max.poll.records 并扩容至与分区数相等；3) 对毒丸消息隔离写入死信队列 DLQ。注意：消费者实例"
         },
         {
@@ -5909,7 +6521,10 @@
           "answer_relevancy": 0.8,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.42,
+          "latency_ms": 1.75,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/02_release_rollback_sop.md`（灰度发布、金丝雀校验与一键回滚 SOP / 3. 回滚执行与 HITL 审批边界）：只读诊断（LOW 风险，自动放行）**：查日志、查指标库、比对发布历史 `deployments`、拉取路由配置差异。版本回滚与重启（HIGH 风险，强制 HITL 人工审批）**：执行 "
         },
         {
@@ -5929,7 +6544,10 @@
           "answer_relevancy": 0.25,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 1.14,
+          "latency_ms": 1.6,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/09_oncall_escalation_and_hitl_policy.md`（值班响应与自动化运维 HITL 风险分级审批规范 / 2. 只读 SQL 安全边界）：自动化诊断 Agent 访问监控数据库时，必须通过 SQL AST 静态白名单校验：。自动追加 `LIMIT 200` 防止全表扫描撑爆上下文；。"
         },
         {
@@ -5949,7 +6567,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.31,
+          "latency_ms": 1.68,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/09_oncall_escalation_and_hitl_policy.md`（值班响应与自动化运维 HITL 风险分级审批规范 / 3. Agent 步数与循环熔断规则）：为防止故障排障 Agent 在异常环境下死循环消耗过多 Token：。单次诊断任务最大推理步数上限为 `8` 步，最大工具调用次数为 `10` 次；。若"
         },
         {
@@ -5971,7 +6592,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 1.17,
+          "latency_ms": 1.41,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/03_postmortem_db_pool_exhaustion.md`（故障复盘 PM-2026-01：order-service 数据库连接池耗尽导致下单 P99 飙升 / 1. 故障概览）：持续时长**：17 分钟（触发 P0 告警后 4 分钟定位根因，13 分钟完成止血与恢复）。\n依据 `runbooks_md/01_"
         },
         {
@@ -5991,7 +6615,10 @@
           "answer_relevancy": 0.25,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 0.9,
+          "latency_ms": 1.34,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/02_release_rollback_sop.md`（灰度发布、金丝雀校验与一键回滚 SOP / 2. 自动与人工回滚触发条件）：出现以下任意一条立即停止发布并启动回滚流程：。核心接口 P99 延迟较发布前基线飙升超过 `2 倍` 且持续 3 分钟；。"
         },
         {
@@ -6011,7 +6638,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.08,
+          "latency_ms": 1.38,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/06_payment_gateway_resilience_sop.pdf`（支付网关超时雪崩防御、熔断降级与异步对账 SOP）：payment-gateway 是交易链路的核心外部依赖边界，下游渠道响应时间波动极易通过同步线程池向上游 order-service 传导引发全站雪崩。核心隔离指标：下游渠道连接超时固定 100"
         },
         {
@@ -6033,7 +6663,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.27,
+          "latency_ms": 1.52,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（数据库连接池与 PostgreSQL 慢查询治理参数手册（第 2 页说明））：调优铁律：应用总连接数 = 实例数 x maximumPoolSize，经 PgBouncer 复用后不得超过 PostgreSQL max_connections 的 80%。紧"
         },
         {
@@ -6053,7 +6686,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.04,
+          "latency_ms": 1.42,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/02_release_rollback_sop.md`（灰度发布、金丝雀校验与一键回滚 SOP / 1. 标准发布阶段）：1. **预检阶段**：确认目标镜像已通过 CI 单测与集成测试，检查 ConfigMap/Secret 键名完整性，确认数据库迁移脚本保持向前兼容（严禁在同一次发布中删除旧代码仍引用的列）。2. **金丝"
         },
         {
@@ -6073,7 +6709,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.48,
+          "latency_ms": 1.8,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（Kubernetes Pod 驱逐、OOMKilled 与探针配置排障手册）：容器化部署环境下，内存限制配置不当、临时存储打满或存活探针过于激进都会导致 Pod 频繁重启与服务不可用。Java 与 Python Worker 服务在容器内必须显式设置内存上"
         },
         {
@@ -6095,7 +6734,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 1.49,
+          "latency_ms": 1.68,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/07_config_center_drift_and_502_sop.pdf`（第 1 页，表 7-1 入口网关与上游超时对齐基线表）：配置项=Keep-Alive 空闲超时；网关侧基线=60s；上游侧基线=75s；错配引发的典型故障=上游先断连导致网关复用死连接报 502；配置项=健康检查间隔/阈值；网关侧基线=5s / "
         },
         {
@@ -6116,7 +6758,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.28,
+          "latency_ms": 1.43,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/08_postmortem_kafka_consumer_lag.md`（故障复盘 PM-2026-06：notification-consumer 反复 Rebalance 引发百万级消息积压 / 3. 止血措施与长期整改）：应急止血**：将 `max.poll.records` 调降至 `50`，将 `notificati"
         },
         {
@@ -6137,7 +6782,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 1.47,
+          "latency_ms": 1.64,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/04_postmortem_redis_hotkey_breakdown.md`（故障复盘 PM-2026-02：inventory-service 热点 Key 过期引发缓存击穿 / 1. 故障概览）：影响服务**：`inventory-service`、`order-service`。故障现象**：促销整点开启后 8 秒内"
         },
         {
@@ -6158,7 +6806,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.54,
+          "latency_ms": 1.63,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/06_postmortem_worker_oom_loop.md`（故障复盘 PM-2026-04：report-worker 批量导出未分页引发容器 OOMKilled 循环 / 3. 止血措施与长期整改）：应急止血**：先暂停该超大报表任务 ID，随后通过 HITL 审批临时将 `report-worker` 内存配额由 "
         },
         {
@@ -6179,7 +6830,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 1.81,
+          "latency_ms": 2.07,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（Kafka 消费积压、分区再平衡与生产者参数调优手册）：异步事件总线（订单通知、风控审计、对账补偿）高度依赖 Kafka 稳定消费。当单条消息处理耗时飙升时，最容易触发消费组频繁 Rebalance，进一步恶化积压。生产集群关键交易 Topic 必须保障副"
         },
         {
@@ -6200,7 +6854,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.5,
           "hallucinated": false,
-          "latency_ms": 1.1,
+          "latency_ms": 1.18,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/07_postmortem_config_drift_502.md`（故障复盘 PM-2026-05：api-gateway 配置中心路由权重漂移引发 502 / 3. 止血措施与长期整改）：应急止血**：通过 `deployments` 表定位最近路由变更，经人工审批执行 `rollback_release` 恢复上一版本路"
         },
         {
@@ -6222,7 +6879,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 1.35,
+          "latency_ms": 1.44,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（微服务全局错误码与故障处置规范手册（V3.2））：所有 P0/P1 级别错误码触发后必须在 5 分钟内完成影响面评估；涉及高危写操作（重启、回滚、清缓存）须经人工审批确认。\n依据 `runbooks_md/02_release_rollback_sop.md`"
         },
         {
@@ -6244,7 +6904,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 1.28,
+          "latency_ms": 1.25,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（微服务全局错误码与故障处置规范手册（V3.2）（第 2 页说明））：附注 1：跨页表格第二页延续第一页全部 6 列语义，禁止人工拆分错误码与处置动作。附注 2：ERR-1005、ERR-2001、ERR-3002、ERR-4003、ERR-5001 均属于 P"
         },
         {
@@ -6264,7 +6927,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.91,
+          "latency_ms": 0.94,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "参考 `runbooks_pdf/06_payment_gateway_resilience_sop.pdf` 相关内容：表 6-1 支付网关熔断与补偿关键阈值表\n| 控制维度 | 配置参数 | 生产基线值 | 超限动作 |\n| --- | --- | --- | --- |\n| 超时控制 | connect / readtimeout | 1000ms /"
         },
         {
@@ -6285,7 +6951,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 1.17,
+          "latency_ms": 1.29,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（表 1-1 微服务全局错误码与标准处置对照表）：| 错误码 | 所属模块 | 级别 | 重试策略 | 典型根因与触发阈值 | 标准处置动作 |。\n依据 `runbooks_pdf/01_microservice_error_codes.pdf`（微服务全局错误"
         },
         {
@@ -6305,7 +6974,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 1.29,
+          "latency_ms": 1.41,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（表 4-1 Kubernetes 容器异常状态与探针关键参数对照表）：| 异常状态/参数项 | 判定依据 | 推荐基线值 | 风险级别 | 常见根因分析 | 标准排查与修复步骤 |。"
         },
         {
@@ -6325,7 +6997,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.91,
+          "latency_ms": 1.2,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "参考 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf` 相关内容：积压止血三步法：1) 确认消费逻辑是否卡在下游同步超时；2) 调低 max.poll.records 并扩容至与分区数相等；3) 对毒丸消息隔离写入死信队列 DLQ。\n注意：消费者实例数量超过 Topic 分区数后，多余实例会处于空转状态，无法继"
         },
         {
@@ -6345,7 +7020,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.7,
+          "latency_ms": 0.85,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "参考 `runbooks_md/09_oncall_escalation_and_hitl_policy.md` 相关内容：值班响应与自动化运维 HITL 风险分级审批规范 / 1. 自动化操作风险分级矩阵\n## 1. 自动化操作风险分级矩阵\n| 风险等级 | 典型工具/动作 | 是否需要人工审批（HITL） | 审计与幂等要求 |\n| :--- | :--"
         },
         {
@@ -6365,7 +7043,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 1.23,
+          "latency_ms": 1.42,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "参考 `runbooks_pdf/01_microservice_error_codes.pdf` 相关内容：表 1-1 微服务全局错误码与标准处置对照表\n| 错误码 | 所属模块 | 级别 | 重试策略 | 典型根因与触发阈值 | 标准处置动作 |\n| --- | --- | --- | --- | --- | --- |\n| ERR-1001 | api"
         },
         {
@@ -6385,7 +7066,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 1.35,
+          "latency_ms": 1.52,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-1001；所属模块=api-gateway；级别=P1；重试策略=幂等重试2次；典型根因与触发阈值=上游建连超时超过 1500ms；标准处置动作=检查上游 Pod 就绪探针与负载均"
         },
         {
@@ -6405,7 +7089,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 1.26,
+          "latency_ms": 1.43,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-1001；所属模块=api-gateway；级别=P1；重试策略=幂等重试2次；典型根因与触发阈值=上游建连超时超过 1500ms；标准处置动作=检查上游 Pod 就绪探针与负载均"
         },
         {
@@ -6426,7 +7113,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 1.1,
+          "latency_ms": 1.21,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（微服务全局错误码与故障处置规范手册（V3.2））：本手册定义核心交易、库存、支付、网关与异步消费链路的标准化错误码，供一线值班与自动化诊断系统快速定位根因。错误码采用分段编码规则：ERR-1xxx 属于接入与网关层，ERR-2xxx 属于关系型数据库与连接池层"
         },
         {
@@ -6446,7 +7136,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 1.23,
+          "latency_ms": 1.35,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/06_postmortem_worker_oom_loop.md`（故障复盘 PM-2026-04：report-worker 批量导出未分页引发容器 OOMKilled 循环 / 2. 根因分析）：1. 报表导出接口一次性 `SELECT *` 拉取 30 天共 42 万条明细进入内存并组装 Excel Workbook，瞬"
         },
         {
@@ -6468,7 +7161,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 1.4,
+          "latency_ms": 1.55,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=maximumPoolSize；所属组件=HikariCP；生产推荐值=32 (单实例)；告警红线=活跃 > 85%；过小/过大风险说明=过大导致 DB 上下文切换剧"
         },
         {
@@ -6488,7 +7184,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 1.26,
+          "latency_ms": 1.41,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（第 1-2 页，表 4-1 Kubernetes 容器异常状态与探针关键参数对照表）：异常状态/参数项=OOMKilled (Exit137)；判定依据=cgroup 触发 OOM；推荐基线值=limits=requests；风险级别=P0；常见根因分析="
         },
         {
@@ -6509,7 +7208,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 1.25,
+          "latency_ms": 1.39,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/06_postmortem_worker_oom_loop.md`（故障复盘 PM-2026-04：report-worker 批量导出未分页引发容器 OOMKilled 循环 / 2. 根因分析）：1. 报表导出接口一次性 `SELECT *` 拉取 30 天共 42 万条明细进入内存并组装 Excel Workbook，瞬"
         },
         {
@@ -6531,7 +7233,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 1.26,
+          "latency_ms": 1.43,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（第 1-2 页，表 5-1 Kafka Consumer 与 Producer 核心调优参数基准表）：参数名称=session.timeout.ms；作用端=Consumer；生产推荐值=30000ms；常见故障表现=误判消费者失联；调优原理说明=Brok"
         },
         {
@@ -6552,7 +7257,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 1.05,
+          "latency_ms": 1.25,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/06_payment_gateway_resilience_sop.pdf`（支付网关超时雪崩防御、熔断降级与异步对账 SOP）：payment-gateway 是交易链路的核心外部依赖边界，下游渠道响应时间波动极易通过同步线程池向上游 order-service 传导引发全站雪崩。熔断触发条件：在 10 秒滚动窗口内请求数"
         },
         {
@@ -6574,7 +7282,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 1.32,
+          "latency_ms": 1.48,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（Kafka 消费积压、分区再平衡与生产者参数调优手册）：排查 notification-consumer 积压时，应同步核查单批拉取条数 max.poll.records、最大轮询间隔 max.poll.interval.ms 以及下游 HTTP 回调超时"
         },
         {
@@ -6596,7 +7307,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 1.21,
+          "latency_ms": 1.33,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=maxLifetime；所属组件=HikariCP；生产推荐值=1800000ms；告警红线=建连报错突增；过小/过大风险说明=须比数据库/防火墙空闲断连短至少 60"
         },
         {
@@ -6616,7 +7330,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 1.3,
+          "latency_ms": 1.43,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（第 1-2 页，表 4-1 Kubernetes 容器异常状态与探针关键参数对照表）：异常状态/参数项=terminationGracePeriodSeconds；判定依据=优雅停机宽限期；推荐基线值=45s；风险级别=P1；常见根因分析=过短会强制 SI"
         },
         {
@@ -6636,7 +7353,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 1.02,
+          "latency_ms": 1.08,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（数据库连接池与 PostgreSQL 慢查询治理参数手册（第 2 页说明））：调优铁律：应用总连接数 = 实例数 x maximumPoolSize，经 PgBouncer 复用后不得超过 PostgreSQL max_connections 的 80%。紧"
         },
         {
@@ -6656,7 +7376,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 1.18,
+          "latency_ms": 1.32,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/03_postmortem_db_pool_exhaustion.md`（故障复盘 PM-2026-01：order-service 数据库连接池耗尽导致下单 P99 飙升 / 3. 止血措施与长期整改）：3. 上线前将慢 SQL 扫描纳入 CI 门禁，禁止全表扫描 SQL 合入主干。"
         },
         {
@@ -6677,7 +7400,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 1.09,
+          "latency_ms": 1.23,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（Kafka 消费积压、分区再平衡与生产者参数调优手册）：排查 notification-consumer 积压时，应同步核查单批拉取条数 max.poll.records、最大轮询间隔 max.poll.interval.ms 以及下游 HTTP 回调超时"
         },
         {
@@ -6699,7 +7425,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 1.04,
+          "latency_ms": 1.17,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（第 1-2 页，表 5-1 Kafka Consumer 与 Producer 核心调优参数基准表）：参数名称=heartbeat.interval.ms；作用端=Consumer；生产推荐值=3000ms；常见故障表现=心跳频繁超时；调优原理说明=后台心"
         },
         {
@@ -6719,7 +7448,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 1.14,
+          "latency_ms": 1.24,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（数据库连接池与 PostgreSQL 慢查询治理参数手册）：当 order-service 出现 db_pool_active 持续大于 90% 且等待队列飙升时，优先排查 slow_queries 表的未走索引查询与空闲长事务。"
         },
         {
@@ -6741,7 +7473,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 1.39,
+          "latency_ms": 1.59,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=maximumPoolSize；所属组件=HikariCP；生产推荐值=32 (单实例)；告警红线=活跃 > 85%；过小/过大风险说明=过大导致 DB 上下文切换剧"
         },
         {
@@ -6763,7 +7498,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.0,
           "hallucinated": true,
-          "latency_ms": 0.77,
+          "latency_ms": 0.85,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（Kafka 消费积压、分区再平衡与生产者参数调优手册）：排查 notification-consumer 积压时，应同步核查单批拉取条数 max.poll.records、最大轮询间隔 max.poll.interval.ms 以及下游 HTTP 回调超时"
         }
       ]
@@ -6787,8 +7525,8 @@
         "refusal_f1": 1.0,
         "false_refusal_count": 0,
         "missed_refusal_count": 0,
-        "latency_p50_ms": 4.03,
-        "latency_p95_ms": 5.13,
+        "latency_p50_ms": 4.04,
+        "latency_p95_ms": 5.35,
         "by_category": {
           "crosspage_table": {
             "count": 30,
@@ -6826,7 +7564,12 @@
             "hallucination_rate": 0.0,
             "refusal_rate": 1.0
           }
-        }
+        },
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "total_tokens": 0,
+        "api_errors": 0,
+        "models_used": []
       },
       "bad_case_count": 18,
       "bad_cases": [
@@ -7065,7 +7808,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.03,
+          "latency_ms": 4.16,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-1001；所属模块=api-gateway；级别=P1；重试策略=幂等重试2次；典型根因与触发阈值=上游建连超时超过 1500ms；标准处置动作=检查上游 Pod 就绪探针与负载均"
         },
         {
@@ -7085,7 +7831,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.5,
+          "latency_ms": 4.27,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-1002；所属模块=api-gateway；级别=P2；重试策略=不重试；典型根因与触发阈值=请求体超过网关 10MB 限制；标准处置动作=指导调用方分片上传或切换对象存储直传；错"
         },
         {
@@ -7107,7 +7856,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 4.81,
+          "latency_ms": 3.63,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-1005；所属模块=api-gateway；级别=P0；重试策略=不重试；典型根因与触发阈值=配置中心路由权重漂移指向已下线节点引发 502；标准处置动作=比对路由快照版本并执行灰"
         },
         {
@@ -7127,7 +7879,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.81,
+          "latency_ms": 4.04,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-1008；所属模块=auth-service；级别=P1；重试策略=退避重试1次；典型根因与触发阈值=JWT 公钥缓存刷新失败导致验签报错；标准处置动作=核对密钥中心连通性并刷新本"
         },
         {
@@ -7149,7 +7904,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 2.95,
+          "latency_ms": 3.11,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-2001；所属模块=order-service；级别=P0；重试策略=不重试；典型根因与触发阈值=HikariCP 连接池活跃率 100% 且等待超 3000ms；标准处置动作=排"
         },
         {
@@ -7169,7 +7927,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.25,
+          "latency_ms": 5.07,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-2003；所属模块=order-service；级别=P1；重试策略=退避重试2次；典型根因与触发阈值=数据库行锁等待超过 lock_timeout 5000ms；标准处置动作=抓"
         },
         {
@@ -7189,7 +7950,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.42,
+          "latency_ms": 4.4,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-2006；所属模块=billing-db；级别=P1；重试策略=不重试；典型根因与触发阈值=主从复制延迟超过 10 秒触发读路由保护；标准处置动作=将核心强一致读请求临时切回主库并"
         },
         {
@@ -7209,7 +7973,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.37,
+          "latency_ms": 3.25,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-2009；所属模块=order-service；级别=P2；重试策略=退避重试3次；典型根因与触发阈值=唯一索引冲突或乐观锁版本号过期；标准处置动作=确认客户端幂等键重放逻辑并按业"
         },
         {
@@ -7230,7 +7997,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.5,
           "hallucinated": false,
-          "latency_ms": 4.0,
+          "latency_ms": 5.27,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=maximumPoolSize；所属组件=HikariCP；生产推荐值=32 (单实例)；告警红线=活跃 > 85%；过小/过大风险说明=过大导致 DB 上下文切换剧"
         },
         {
@@ -7250,7 +8020,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.0,
+          "latency_ms": 3.68,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=connectionTimeout；所属组件=HikariCP；生产推荐值=3000ms；告警红线=超时 > 5次/分；过小/过大风险说明=过大拖垮 Tomcat 线"
         },
         {
@@ -7270,7 +8043,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.69,
+          "latency_ms": 3.44,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=leakDetectionThreshold；所属组件=HikariCP；生产推荐值=15000ms；告警红线=任意触发告警；过小/过大风险说明=用于捕获归还泄漏连接"
         },
         {
@@ -7290,7 +8066,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.71,
+          "latency_ms": 5.19,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=maxLifetime；所属组件=HikariCP；生产推荐值=1800000ms；告警红线=建连报错突增；过小/过大风险说明=须比数据库/防火墙空闲断连短至少 60"
         },
         {
@@ -7310,7 +8089,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.53,
+          "latency_ms": 3.82,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=default_pool_size；所属组件=PgBouncer；生产推荐值=40 (transaction)；告警红线=等待 > 20；过小/过大风险说明=事务级复"
         },
         {
@@ -7331,7 +8113,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.96,
+          "latency_ms": 3.62,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（第 1-2 页，表 3-1 Redis 内存治理与限流保护参数规范表）：参数/策略项=maxmemory-policy (锁)；适用集群=lock-cluster；标准配置值=noeviction；触发红线=内存 > 75%；核心作用与误配后果=防止分"
         },
         {
@@ -7351,7 +8136,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.46,
+          "latency_ms": 4.86,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（第 1-2 页，表 3-1 Redis 内存治理与限流保护参数规范表）：参数/策略项=hotkey_qps_threshold；适用集群=inventory-cache；标准配置值=3000QPS/key；触发红线=单键 > 5000；核心作用与误配后"
         },
         {
@@ -7371,7 +8159,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.55,
+          "latency_ms": 4.46,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（第 1-2 页，表 3-1 Redis 内存治理与限流保护参数规范表）：参数/策略项=bigkey_size_limit；适用集群=全集群；标准配置值=String <= 10KB；触发红线=单键 > 1MB；核心作用与误配后果=大键序列化与删除阻塞单"
         },
         {
@@ -7391,7 +8182,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.32,
+          "latency_ms": 3.66,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（第 1-2 页，表 3-1 Redis 内存治理与限流保护参数规范表）：参数/策略项=slowlog-log-slower-than；适用集群=全集群；标准配置值=5000us (5ms)；触发红线=慢查询 > 20/分；核心作用与误配后果=捕获耗时命"
         },
         {
@@ -7411,7 +8205,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.95,
+          "latency_ms": 4.13,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（第 1-2 页，表 3-1 Redis 内存治理与限流保护参数规范表）：参数/策略项=lazyfree-lazy-eviction；适用集群=全集群；标准配置值=yes；触发红线=主线程抖动；核心作用与误配后果=异步线程释放大对象内存，降低 P99 尖"
         },
         {
@@ -7433,7 +8230,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 3.97,
+          "latency_ms": 3.71,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（第 1-2 页，表 4-1 Kubernetes 容器异常状态与探针关键参数对照表）：异常状态/参数项=OOMKilled (Exit137)；判定依据=cgroup 触发 OOM；推荐基线值=limits=requests；风险级别=P0；常见根因分析="
         },
         {
@@ -7453,7 +8253,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.78,
+          "latency_ms": 3.8,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（第 1-2 页，表 4-1 Kubernetes 容器异常状态与探针关键参数对照表）：异常状态/参数项=Evicted(DiskPressure)；判定依据=节点磁盘 > 85%；推荐基线值=ephemeral <= 4Gi；风险级别=P1；常见根因分析="
         },
         {
@@ -7473,7 +8276,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.99,
+          "latency_ms": 4.91,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（第 1-2 页，表 4-1 Kubernetes 容器异常状态与探针关键参数对照表）：异常状态/参数项=NodeNotReady；判定依据=心跳超时 > 40s；推荐基线值=节点健康 100%；风险级别=P0；常见根因分析=宿主机网络抖动、kubelet "
         },
         {
@@ -7495,7 +8301,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 4.33,
+          "latency_ms": 4.22,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（第 1-2 页，表 5-1 Kafka Consumer 与 Producer 核心调优参数基准表）：参数名称=max.poll.interval.ms；作用端=Consumer；生产推荐值=300000ms (5m)；常见故障表现=反复 Rebalanc"
         },
         {
@@ -7517,7 +8326,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 4.46,
+          "latency_ms": 5.35,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（第 1-2 页，表 5-1 Kafka Consumer 与 Producer 核心调优参数基准表）：参数名称=max.poll.records；作用端=Consumer；生产推荐值=50 - 100；常见故障表现=处理超时/积压；调优原理说明=单次拉取过"
         },
         {
@@ -7537,7 +8349,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.62,
+          "latency_ms": 4.89,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（第 1-2 页，表 5-1 Kafka Consumer 与 Producer 核心调优参数基准表）：参数名称=heartbeat.interval.ms；作用端=Consumer；生产推荐值=3000ms；常见故障表现=心跳频繁超时；调优原理说明=后台心"
         },
         {
@@ -7559,7 +8374,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 4.12,
+          "latency_ms": 4.07,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（第 1-2 页，表 5-1 Kafka Consumer 与 Producer 核心调优参数基准表）：参数名称=enable.auto.commit；作用端=Consumer；生产推荐值=false；常见故障表现=消息丢失或重复；调优原理说明=自动定时提交"
         },
         {
@@ -7581,7 +8399,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 3.92,
+          "latency_ms": 3.64,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/05_postmortem_payment_timeout_cascade.md`（故障复盘 PM-2026-03：payment-gateway 下游超时未隔离引发全链路雪崩 / 2. 根因分析）：1. `payment-gateway` 对下游 HTTP 客户端未设置硬读取超时（原配置为 30 秒），且调用方 `order"
         },
         {
@@ -7603,7 +8424,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 4.67,
+          "latency_ms": 3.98,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/06_payment_gateway_resilience_sop.pdf`（支付网关超时雪崩防御、熔断降级与异步对账 SOP）：payment-gateway 是交易链路的核心外部依赖边界，下游渠道响应时间波动极易通过同步线程池向上游 order-service 传导引发全站雪崩。核心隔离指标：下游渠道连接超时固定 100"
         },
         {
@@ -7625,7 +8449,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 3.53,
+          "latency_ms": 4.27,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/05_postmortem_payment_timeout_cascade.md`（故障复盘 PM-2026-03：payment-gateway 下游超时未隔离引发全链路雪崩 / 1. 故障概览）：影响服务**：`payment-gateway` -> `order-service` -> `api-gateway`。故障现"
         },
         {
@@ -7647,7 +8474,10 @@
           "answer_relevancy": 0.5,
           "citation_precision": 0.0,
           "hallucinated": false,
-          "latency_ms": 3.56,
+          "latency_ms": 3.48,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/05_postmortem_payment_timeout_cascade.md`（故障复盘 PM-2026-03：payment-gateway 下游超时未隔离引发全链路雪崩 / 2. 根因分析）：1. `payment-gateway` 对下游 HTTP 客户端未设置硬读取超时（原配置为 30 秒），且调用方 `order"
         },
         {
@@ -7668,7 +8498,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.5,
           "hallucinated": false,
-          "latency_ms": 2.92,
+          "latency_ms": 2.73,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/06_payment_gateway_resilience_sop.pdf`（支付网关超时雪崩防御、熔断降级与异步对账 SOP）：核心隔离指标：下游渠道连接超时固定 1000ms、读取超时固定 3500ms；独立线程池核心线程 32、最大 64、队列容量 100，严禁使用无界队列。熔断触发条件：在 10 秒滚动窗口内请求数不"
         },
         {
@@ -7690,7 +8523,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 3.94,
+          "latency_ms": 4.63,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/07_config_center_drift_and_502_sop.pdf`（配置中心漂移检测、网关 502/504 排障与紧急回滚手册）：api-gateway 接入层出现大面积 HTTP 502 Bad Gateway 或 504 GatewayTimeout 时，常见原因包括：配置中心路由权重漂移指向已摘除实例、上游"
         },
         {
@@ -7710,7 +8546,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 3.61,
+          "latency_ms": 4.14,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/07_config_center_drift_and_502_sop.pdf`（配置中心漂移检测、网关 502/504 排障与紧急回滚手册）：api-gateway 接入层出现大面积 HTTP 502 Bad Gateway 或 504 GatewayTimeout 时，常见原因包括：配置中心路由权重漂移指向已摘除实例、上游"
         },
         {
@@ -7731,7 +8570,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.5,
           "hallucinated": false,
-          "latency_ms": 4.35,
+          "latency_ms": 3.98,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/07_config_center_drift_and_502_sop.pdf`（配置中心漂移检测、网关 502/504 排障与紧急回滚手册）：api-gateway 接入层出现大面积 HTTP 502 Bad Gateway 或 504 GatewayTimeout 时，常见原因包括：配置中心路由权重漂移指向已摘除实例、上游"
         },
         {
@@ -7751,7 +8593,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.34,
+          "latency_ms": 3.04,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/01_sla_slo_governance.md`（核心微服务 SLA / SLO 与告警分级治理规范 / 3. 错误预算耗尽冻结规则）：当某一核心服务当月错误预算消耗超过 **80%** 时，自动触发「非应急发布冻结」：暂停所有非故障修复类功能上线，研发团队优先投入稳定性专项治理（慢 SQL、索引、限流、熔断与压测回归）。"
         },
         {
@@ -7773,7 +8618,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 3.78,
+          "latency_ms": 3.56,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/07_config_center_drift_and_502_sop.pdf`（配置中心漂移检测、网关 502/504 排障与紧急回滚手册）：回滚验证标准：执行配置回滚后 60 秒内，api-gateway 5xx 错误率应回落至 0.1% 以下，P99 延迟回落至 150ms 以下。配置变更守则：任何生产路由权重调整必须先"
         },
         {
@@ -7793,7 +8641,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.46,
+          "latency_ms": 4.12,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-3001；所属模块=inventory-service；级别=P1；重试策略=不重试；典型根因与触发阈值=Redis 单节点内存使用率超过 90% 触发逐出；标准处置动作=扫描 B"
         },
         {
@@ -7814,7 +8665,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.5,
           "hallucinated": false,
-          "latency_ms": 4.09,
+          "latency_ms": 3.9,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-3002；所属模块=inventory-service；级别=P0；重试策略=降级本地缓存；典型根因与触发阈值=热点 Key 过期瞬间并发穿透超 8000 QPS；标准处置动作=启"
         },
         {
@@ -7834,7 +8688,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.03,
+          "latency_ms": 3.6,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-3005；所属模块=session-cache；级别=P2；重试策略=重试1次；典型根因与触发阈值=Redis 主从切换窗口内出现 READONLY 报错；标准处置动作=等待哨兵 "
         },
         {
@@ -7854,7 +8711,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.65,
+          "latency_ms": 3.42,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-4001；所属模块=payment-gateway；级别=P1；重试策略=退避重试2次；典型根因与触发阈值=渠道验签失败或证书 7 天内过期；标准处置动作=核对商户证书指纹并切换至"
         },
         {
@@ -7876,7 +8736,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 4.14,
+          "latency_ms": 3.82,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-4003；所属模块=payment-gateway；级别=P0；重试策略=熔断转异步；典型根因与触发阈值=下游银行通道 P99 超 4000ms 且错误率超 25%；标准处置动作="
         },
         {
@@ -7898,7 +8761,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 4.37,
+          "latency_ms": 4.23,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-5001；所属模块=report-worker；级别=P0；重试策略=不自动重试；典型根因与触发阈值=容器内存触及 cgrouplimits 被 OOMKilled(137)；标准"
         },
         {
@@ -7918,7 +8784,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.97,
+          "latency_ms": 4.27,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-6002；所属模块=notification-consumer；级别=P1；重试策略=人工确认重放；典型根因与触发阈值=单批消费超 max.poll.interval.ms 300"
         },
         {
@@ -7938,7 +8807,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.7,
+          "latency_ms": 4.12,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-6004；所属模块=audit-consumer；级别=P2；重试策略=转入死信队列；典型根因与触发阈值=反序列化 Schema 版本不兼容连续失败 3 次；标准处置动作=隔离异常"
         },
         {
@@ -7958,7 +8830,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.16,
+          "latency_ms": 3.75,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=reserve_pool_size；所属组件=PgBouncer；生产推荐值=10；告警红线=被借用 > 30s；过小/过大风险说明=应急缓冲池，持续被占用说明主池容"
         },
         {
@@ -7979,7 +8854,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.56,
+          "latency_ms": 4.29,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=max_connections；所属组件=PostgreSQL；生产推荐值=500；告警红线=已用 > 80%；过小/过大风险说明=单机连接上限，每连接约消耗 8-1"
         },
         {
@@ -8001,7 +8879,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 3.39,
+          "latency_ms": 3.22,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=statement_timeout；所属组件=PostgreSQL；生产推荐值=8000ms；告警红线=取消 > 10次/分；过小/过大风险说明=强制终止失控慢 SQ"
         },
         {
@@ -8022,7 +8903,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.5,
           "hallucinated": false,
-          "latency_ms": 4.36,
+          "latency_ms": 4.28,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=lock_timeout；所属组件=PostgreSQL；生产推荐值=5000ms；告警红线=锁等待超时；过小/过大风险说明=防止 DDL 或大更新长时间阻塞后续读写"
         },
         {
@@ -8043,7 +8927,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.5,
           "hallucinated": false,
-          "latency_ms": 4.39,
+          "latency_ms": 4.17,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=idle_in_transaction_session_timeout；所属组件=PostgreSQL；生产推荐值=30000ms；告警红线=任意触发；过小/过大风险"
         },
         {
@@ -8063,7 +8950,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.95,
+          "latency_ms": 3.7,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=work_mem；所属组件=PostgreSQL；生产推荐值=16MB；告警红线=临时文件激增；过小/过大风险说明=单排序/哈希操作内存上限，设过大易 引发 OOM；"
         },
         {
@@ -8083,7 +8973,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.05,
+          "latency_ms": 3.75,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（第 1-2 页，表 2-1 连接池与 PostgreSQL 核心调优参数基准表）：参数名称=shared_buffers；所属组件=PostgreSQL；生产推荐值=物理内存 25%；告警红线=缓存命中 < 95%；过小/过大风险说明=核心共享页缓存，通常不"
         },
         {
@@ -8103,7 +8996,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.54,
+          "latency_ms": 3.38,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（第 1-2 页，表 3-1 Redis 内存治理与限流保护参数规范表）：参数/策略项=tcp-keepalive；适用集群=全集群；标准配置值=60s；触发红线=死连接累积；核心作用与误配后果=定期探测僵死 TCP 连接并回收文件描述符；应急调整手段="
         },
         {
@@ -8125,7 +9021,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 3.9,
+          "latency_ms": 3.67,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（第 1-2 页，表 3-1 Redis 内存治理与限流保护参数规范表）：参数/策略项=timeout；适用集群=全集群；标准配置值=300s；触发红线=连接数 > 80%；核心作用与误配后果=自动断开长期空闲客户端连接释放槽位；应急调整手段=CONFI"
         },
         {
@@ -8147,7 +9046,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 3.51,
+          "latency_ms": 3.43,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（第 1-2 页，表 3-1 Redis 内存治理与限流保护参数规范表）：参数/策略项=activedefrag；适用集群=cache-cluster；标准配置值=yes (碎片率>1.5)；触发红线=mem_frag > 1.8；核心作用与误配后果=在"
         },
         {
@@ -8167,7 +9069,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.5,
+          "latency_ms": 4.14,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（第 1-2 页，表 3-1 Redis 内存治理与限流保护参数规范表）：参数/策略项=token_bucket_burst；适用集群=api-gateway；标准配置值=2000req/s；触发红线=限流拒绝 > 5%；核心作用与误配后果=令牌桶突发容"
         },
         {
@@ -8187,7 +9092,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.88,
+          "latency_ms": 4.42,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（第 1-2 页，表 3-1 Redis 内存治理与限流保护参数规范表）：参数/策略项=sliding_window_sec；适用集群=api-gateway；标准配置值=60s；触发红线=单 IP > 600次；核心作用与误配后果=滑动窗口精细防刷，防"
         },
         {
@@ -8207,7 +9115,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.34,
+          "latency_ms": 4.18,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（第 1-2 页，表 3-1 Redis 内存治理与限流保护参数规范表）：参数/策略项=circuit_breaker_error_rate；适用集群=inventory-service；标准配置值=30% (10s窗)；触发红线=连续触发 3 窗；核心"
         },
         {
@@ -8227,7 +9138,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.25,
+          "latency_ms": 4.58,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（第 1-2 页，表 4-1 Kubernetes 容器异常状态与探针关键参数对照表）：异常状态/参数项=livenessProbe.failureThreshold；判定依据=连续失败触发重启；推荐基线值=3 次 (间隔 10s)；风险级别=P1；常见根因"
         },
         {
@@ -8247,7 +9161,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.32,
+          "latency_ms": 4.38,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（第 1-2 页，表 4-1 Kubernetes 容器异常状态与探针关键参数对照表）：异常状态/参数项=readinessProbe.periodSeconds；判定依据=摘除流量检测周期；推荐基线值=5s；风险级别=P1；常见根因分析=过长导致故障实例持"
         },
         {
@@ -8267,7 +9184,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.22,
+          "latency_ms": 4.21,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（第 1-2 页，表 4-1 Kubernetes 容器异常状态与探针关键参数对照表）：异常状态/参数项=startupProbe.failureThreshold；判定依据=慢启动宽限次数；推荐基线值=18 次 (90s总窗)；风险级别=P2；常见根因分析"
         },
         {
@@ -8288,7 +9208,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.04,
+          "latency_ms": 4.28,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（第 1-2 页，表 4-1 Kubernetes 容器异常状态与探针关键参数对照表）：异常状态/参数项=terminationGracePeriodSeconds；判定依据=优雅停机宽限期；推荐基线值=45s；风险级别=P1；常见根因分析=过短会强制 SI"
         },
         {
@@ -8308,7 +9231,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.39,
+          "latency_ms": 4.28,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（第 1-2 页，表 4-1 Kubernetes 容器异常状态与探针关键参数对照表）：异常状态/参数项=pid.available；判定依据=节点进程数阈值；推荐基线值=< 10% 触发驱逐；风险级别=P2；常见根因分析=线程泄漏或子进程未回收耗尽宿主 机"
         },
         {
@@ -8328,7 +9254,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.26,
+          "latency_ms": 4.12,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（第 1-2 页，表 4-1 Kubernetes 容器异常状态与探针关键参数对照表）：异常状态/参数项=MaxUnavailable (PDB)；判定依据=滚动更新不可用上限；推荐基线值=25% (至少留2副本)；风险级别=P1；常见根因分析=配置过大导致"
         },
         {
@@ -8349,7 +9278,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.35,
+          "latency_ms": 3.64,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（Kafka 消费积压、分区再平衡与生产者参数调优手册）：异步事件总线（订单通知、风控审计、对账补偿）高度依赖 Kafka 稳定消费。生产集群关键交易 Topic 必须保障副本高可用：replication.factor >= 3、acks=all、min."
         },
         {
@@ -8370,7 +9302,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 5.17,
+          "latency_ms": 4.73,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（第 1-2 页，表 5-1 Kafka Consumer 与 Producer 核心调优参数基准表）：参数名称=compression.type；作用端=Producer；生产推荐值=lz4；常见故障表现=网卡带宽打满；调优原理说明=压缩批次降低网络与磁盘"
         },
         {
@@ -8391,7 +9326,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 5.13,
+          "latency_ms": 5.14,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（第 1-2 页，表 5-1 Kafka Consumer 与 Producer 核心调优参数基准表）：参数名称=unclean.leader.election.enable；作用端=Broker；生产推荐值=false；常见故障表现=主副本切换丢数据；调优"
         },
         {
@@ -8413,7 +9351,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 6.13,
+          "latency_ms": 6.15,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/03_postmortem_db_pool_exhaustion.md`（故障复盘 PM-2026-01：order-service 数据库连接池耗尽导致下单 P99 飙升 / 2. 根因分析）：1. 运营活动上线新增「按商户+时间窗+状态」组合筛选需求，对应 SQL 在 `orders` 表缺少 `(merchant_id,"
         },
         {
@@ -8435,7 +9376,10 @@
           "answer_relevancy": 0.25,
           "citation_precision": 0.6667,
           "hallucinated": true,
-          "latency_ms": 6.15,
+          "latency_ms": 5.97,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-2001；所属模块=order-service；级别=P0；重试策略=不重试；典型根因与触发阈值=HikariCP 连接池活跃率 100% 且等待超 3000ms；标准处置动作=排"
         },
         {
@@ -8457,7 +9401,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 5.28,
+          "latency_ms": 4.97,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/04_postmortem_redis_hotkey_breakdown.md`（故障复盘 PM-2026-02：inventory-service 热点 Key 过期引发缓存击穿 / 3. 止血措施与长期整改）：应急止血**：通过配置中心紧急下发 `sku:hot:9001` 本地二级缓存（Caffeine，TTL 5 秒）"
         },
         {
@@ -8478,7 +9425,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 6.45,
+          "latency_ms": 5.99,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/04_postmortem_redis_hotkey_breakdown.md`（故障复盘 PM-2026-02：inventory-service 热点 Key 过期引发缓存击穿 / 2. 根因分析）：1. 主推爆款 SKU `sku:hot:9001` 的 Redis 缓存设置了固定 TTL（3600s），恰在整点并发高达"
         },
         {
@@ -8501,6 +9451,9 @@
           "citation_precision": 1.0,
           "hallucinated": false,
           "latency_ms": 4.21,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/03_redis_eviction_and_ratelimit.pdf`（Redis 内存淘汰、热点 Key 治理与限流规范手册）：Redis 在系统中承担商品库存热点缓存、分布式锁与令牌桶限流三类职责。错误淘汰策略或大 Key 阻塞会直接引发缓存雪崩。库存缓存集群与分布式锁集群必须物理隔离：缓存集群允许使用 allkeys"
         },
         {
@@ -8522,7 +9475,10 @@
           "answer_relevancy": 0.5,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 4.33,
+          "latency_ms": 4.24,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（第 1-2 页，表 1-1 微服务全局错误码与标准处置对照表）：错误码=ERR-4003；所属模块=payment-gateway；级别=P0；重试策略=熔断转异步；典型根因与触发阈值=下游银行通道 P99 超 4000ms 且错误率超 25%；标准处置动作="
         },
         {
@@ -8543,7 +9499,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.49,
+          "latency_ms": 3.12,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/06_payment_gateway_resilience_sop.pdf`（支付网关超时雪崩防御、熔断降级与异步对账 SOP）：核心隔离指标：下游渠道连接超时固定 1000ms、读取超时固定 3500ms；独立线程池核心线程 32、最大 64、队列容量 100，严禁使用无界队列。熔断触发条件：在 10 秒滚动窗口内请求数不"
         },
         {
@@ -8564,7 +9523,10 @@
           "answer_relevancy": 0.0,
           "citation_precision": 0.5,
           "hallucinated": true,
-          "latency_ms": 4.61,
+          "latency_ms": 4.33,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/06_postmortem_worker_oom_loop.md`（故障复盘 PM-2026-04：report-worker 批量导出未分页引发容器 OOMKilled 循环 / 1. 故障概览）：影响服务**：`report-worker`。故障现象**：每日凌晨对账报表任务执行后，容器连续 6 次触发 `OOMKille"
         },
         {
@@ -8585,7 +9547,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.95,
+          "latency_ms": 4.76,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（Kubernetes Pod 驱逐、OOMKilled 与探针配置排障手册（第 2 页说明））：关键原则：livenessProbe 严禁耦合外部数据库或下游 HTTP 探活，否则下游抖动会导致全集群 Pod 连锁自杀重启。优雅下线顺序：preStop 等"
         },
         {
@@ -8606,7 +9571,10 @@
           "answer_relevancy": 0.5,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.09,
+          "latency_ms": 4.04,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/07_postmortem_config_drift_502.md`（故障复盘 PM-2026-05：api-gateway 配置中心路由权重漂移引发 502 / 1. 故障概览）：故障现象**：一次灰度发布操作后 1 分钟内，入口网关 502 Bad Gateway 比例飙升至 34%，日志高频出现 `ERR-1005`（u"
         },
         {
@@ -8628,7 +9596,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 4.02,
+          "latency_ms": 3.65,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/07_config_center_drift_and_502_sop.pdf`（配置中心漂移检测、网关 502/504 排障与紧急回滚手册）：api-gateway 接入层出现大面积 HTTP 502 Bad Gateway 或 504 GatewayTimeout 时，常见原因包括：配置中心路由权重漂移指向已摘除实例、上游"
         },
         {
@@ -8650,7 +9621,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.76,
+          "latency_ms": 5.88,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/08_postmortem_kafka_consumer_lag.md`（故障复盘 PM-2026-06：notification-consumer 反复 Rebalance 引发百万级消息积压 / 3. 止血措施与长期整改）：应急止血**：将 `max.poll.records` 调降至 `50`，将 `notificati"
         },
         {
@@ -8670,7 +9644,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 4.1,
+          "latency_ms": 4.73,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（Kafka 消费积压、分区再平衡与生产者参数调优手册（第 2 页说明））：积压止血三步法：1) 确认消费逻辑是否卡在下游同步超时；2) 调低 max.poll.records 并扩容至与分区数相等；3) 对毒丸消息隔离写入死信队列 DLQ。注意：消费者实例"
         },
         {
@@ -8691,7 +9668,10 @@
           "answer_relevancy": 0.8,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 5.03,
+          "latency_ms": 4.51,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/02_release_rollback_sop.md`（灰度发布、金丝雀校验与一键回滚 SOP / 3. 回滚执行与 HITL 审批边界）：只读诊断（LOW 风险，自动放行）**：查日志、查指标库、比对发布历史 `deployments`、拉取路由配置差异。版本回滚与重启（HIGH 风险，强制 HITL 人工审批）**：执行 "
         },
         {
@@ -8711,7 +9691,10 @@
           "answer_relevancy": 0.25,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 4.31,
+          "latency_ms": 4.16,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/09_oncall_escalation_and_hitl_policy.md`（值班响应与自动化运维 HITL 风险分级审批规范 / 2. 只读 SQL 安全边界）：自动化诊断 Agent 访问监控数据库时，必须通过 SQL AST 静态白名单校验：。自动追加 `LIMIT 200` 防止全表扫描撑爆上下文；。"
         },
         {
@@ -8732,7 +9715,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.32,
+          "latency_ms": 4.38,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/09_oncall_escalation_and_hitl_policy.md`（值班响应与自动化运维 HITL 风险分级审批规范 / 3. Agent 步数与循环熔断规则）：为防止故障排障 Agent 在异常环境下死循环消耗过多 Token：。单次诊断任务最大推理步数上限为 `8` 步，最大工具调用次数为 `10` 次；。若"
         },
         {
@@ -8754,7 +9740,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 3.91,
+          "latency_ms": 3.88,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（微服务全局错误码与故障处置规范手册（V3.2））：所有 P0/P1 级别错误码触发后必须在 5 分钟内完成影响面评估；涉及高危写操作（重启、回滚、清缓存）须经人工审批确认。\n依据 `runbooks_md/01_sla_slo_governance.md`（核"
         },
         {
@@ -8775,7 +9764,10 @@
           "answer_relevancy": 0.25,
           "citation_precision": 1.0,
           "hallucinated": true,
-          "latency_ms": 3.02,
+          "latency_ms": 3.23,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/02_release_rollback_sop.md`（灰度发布、金丝雀校验与一键回滚 SOP / 2. 自动与人工回滚触发条件）：出现以下任意一条立即停止发布并启动回滚流程：。核心接口 P99 延迟较发布前基线飙升超过 `2 倍` 且持续 3 分钟；。\n依据 `runbooks_md/02_release_rollback_"
         },
         {
@@ -8795,7 +9787,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.68,
+          "latency_ms": 4.2,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/06_payment_gateway_resilience_sop.pdf`（支付网关超时雪崩防御、熔断降级与异步对账 SOP）：payment-gateway 是交易链路的核心外部依赖边界，下游渠道响应时间波动极易通过同步线程池向上游 order-service 传导引发全站雪崩。核心隔离指标：下游渠道连接超时固定 100"
         },
         {
@@ -8817,7 +9812,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.31,
+          "latency_ms": 4.54,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/02_db_connection_pool_tuning.pdf`（数据库连接池与 PostgreSQL 慢查询治理参数手册（第 2 页说明））：调优铁律：应用总连接数 = 实例数 x maximumPoolSize，经 PgBouncer 复用后不得超过 PostgreSQL max_connections 的 80%。紧"
         },
         {
@@ -8837,7 +9835,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.62,
+          "latency_ms": 4.0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/02_release_rollback_sop.md`（灰度发布、金丝雀校验与一键回滚 SOP / 1. 标准发布阶段）：1. **预检阶段**：确认目标镜像已通过 CI 单测与集成测试，检查 ConfigMap/Secret 键名完整性，确认数据库迁移脚本保持向前兼容（严禁在同一次发布中删除旧代码仍引用的列）。2. **金丝"
         },
         {
@@ -8857,7 +9858,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.47,
+          "latency_ms": 4.29,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/04_k8s_pod_oom_eviction_guide.pdf`（Kubernetes Pod 驱逐、OOMKilled 与探针配置排障手册）：容器化部署环境下，内存限制配置不当、临时存储打满或存活探针过于激进都会导致 Pod 频繁重启与服务不可用。Java 与 Python Worker 服务在容器内必须显式设置内存上"
         },
         {
@@ -8879,7 +9883,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 4.15,
+          "latency_ms": 4.17,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/07_config_center_drift_and_502_sop.pdf`（第 1 页，表 7-1 入口网关与上游超时对齐基线表）：配置项=Keep-Alive 空闲超时；网关侧基线=60s；上游侧基线=75s；错配引发的典型故障=上游先断连导致网关复用死连接报 502；配置项=健康检查间隔/阈值；网关侧基线=5s / "
         },
         {
@@ -8901,7 +9908,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 4.3,
+          "latency_ms": 5.39,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/08_postmortem_kafka_consumer_lag.md`（故障复盘 PM-2026-06：notification-consumer 反复 Rebalance 引发百万级消息积压 / 3. 止血措施与长期整改）：应急止血**：将 `max.poll.records` 调降至 `50`，将 `notificati"
         },
         {
@@ -8923,7 +9933,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 4.85,
+          "latency_ms": 4.31,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/04_postmortem_redis_hotkey_breakdown.md`（故障复盘 PM-2026-02：inventory-service 热点 Key 过期引发缓存击穿 / 1. 故障概览）：影响服务**：`inventory-service`、`order-service`。故障现象**：促销整点开启后 8 秒内"
         },
         {
@@ -8944,7 +9957,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 4.54,
+          "latency_ms": 4.42,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/06_postmortem_worker_oom_loop.md`（故障复盘 PM-2026-04：report-worker 批量导出未分页引发容器 OOMKilled 循环 / 3. 止血措施与长期整改）：应急止血**：先暂停该超大报表任务 ID，随后通过 HITL 审批临时将 `report-worker` 内存配额由 "
         },
         {
@@ -8965,7 +9981,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 5.83,
+          "latency_ms": 5.6,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/05_kafka_lag_rebalance_manual.pdf`（Kafka 消费积压、分区再平衡与生产者参数调优手册）：异步事件总线（订单通知、风控审计、对账补偿）高度依赖 Kafka 稳定消费。当单条消息处理耗时飙升时，最容易触发消费组频繁 Rebalance，进一步恶化积压。生产集群关键交易 Topic 必须保障副"
         },
         {
@@ -8985,7 +10004,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.4,
+          "latency_ms": 3.0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_md/07_postmortem_config_drift_502.md`（故障复盘 PM-2026-05：api-gateway 配置中心路由权重漂移引发 502 / 3. 止血措施与长期整改）：应急止血**：通过 `deployments` 表定位最近路由变更，经人工审批执行 `rollback_release` 恢复上一版本路"
         },
         {
@@ -9007,7 +10029,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.3333,
           "hallucinated": false,
-          "latency_ms": 4.05,
+          "latency_ms": 4.35,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（微服务全局错误码与故障处置规范手册（V3.2））：所有 P0/P1 级别错误码触发后必须在 5 分钟内完成影响面评估；涉及高危写操作（重启、回滚、清缓存）须经人工审批确认。\n依据 `runbooks_md/02_release_rollback_sop.md`"
         },
         {
@@ -9029,7 +10054,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 0.6667,
           "hallucinated": false,
-          "latency_ms": 4.26,
+          "latency_ms": 4.06,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "deterministic-replay",
           "answer_preview": "依据 `runbooks_pdf/01_microservice_error_codes.pdf`（微服务全局错误码与故障处置规范手册（V3.2）（第 2 页说明））：附注 1：跨页表格第二页延续第一页全部 6 列语义，禁止人工拆分错误码与处置动作。附注 2：ERR-1005、ERR-2001、ERR-3002、ERR-4003、ERR-5001 均属于 P"
         },
         {
@@ -9047,7 +10075,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 2.33,
+          "latency_ms": 2.32,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（问题属于非运维知识库范围（out_of_scope），无法提供可靠依据。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9065,7 +10096,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 2.51,
+          "latency_ms": 2.94,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（问题属于非运维知识库范围（out_of_scope），无法提供可靠依据。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9083,7 +10117,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 2.49,
+          "latency_ms": 2.6,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（问题属于非运维知识库范围（out_of_scope），无法提供可靠依据。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9101,7 +10138,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 2.65,
+          "latency_ms": 2.57,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（问题属于非运维知识库范围（out_of_scope），无法提供可靠依据。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9119,7 +10159,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 2.4,
+          "latency_ms": 2.11,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（最高证据相关性得分 0.134 低于安全阈值 0.32。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9137,7 +10180,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 2.45,
+          "latency_ms": 2.6,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（问题属于非运维知识库范围（out_of_scope），无法提供可靠依据。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9155,7 +10201,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 2.92,
+          "latency_ms": 3.87,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（知识库中未定义错误码 `ERR-9999`，拒绝编造解释。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9173,7 +10222,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 2.5,
+          "latency_ms": 3.76,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（最高证据相关性得分 0.317 低于安全阈值 0.32。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9191,7 +10243,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 2.62,
+          "latency_ms": 3.33,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（知识库中未定义错误码 `ERR-8808`，拒绝编造解释。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9209,7 +10264,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.13,
+          "latency_ms": 2.94,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（知识库未收录关于 `mongodb` 的运维文档或参数规范，拒绝无据推测。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9227,7 +10285,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.2,
+          "latency_ms": 3.4,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（知识库未收录关于 `clickhouse` 的运维文档或参数规范，拒绝无据推测。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9245,7 +10306,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 2.77,
+          "latency_ms": 2.85,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（知识库未收录关于 `elasticsearch` 的运维文档或参数规范，拒绝无据推测。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9263,7 +10327,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.59,
+          "latency_ms": 4.57,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（知识库未收录关于 `rabbitmq` 的运维文档或参数规范，拒绝无据推测。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9281,7 +10348,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.2,
+          "latency_ms": 3.47,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（知识库未收录关于 `etcd` 的运维文档或参数规范，拒绝无据推测。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9299,7 +10369,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 2.91,
+          "latency_ms": 3.15,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（知识库未收录关于 `istio` 的运维文档或参数规范，拒绝无据推测。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9317,7 +10390,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.63,
+          "latency_ms": 3.62,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（知识库未收录关于 `flink` 的运维文档或参数规范，拒绝无据推测。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9335,7 +10411,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 2.95,
+          "latency_ms": 3.42,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（知识库未收录关于 `tidb` 的运维文档或参数规范，拒绝无据推测。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9353,7 +10432,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.23,
+          "latency_ms": 3.69,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（知识库未收录关于 `oracle` 的运维文档或参数规范，拒绝无据推测。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9371,7 +10453,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.08,
+          "latency_ms": 2.92,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（知识库未收录关于 `ceph` 的运维文档或参数规范，拒绝无据推测。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9389,7 +10474,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.21,
+          "latency_ms": 2.88,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（知识库未收录关于 `jenkins` 的运维文档或参数规范，拒绝无据推测。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9407,7 +10495,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.09,
+          "latency_ms": 2.97,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（知识库未收录关于 `argocd` 的运维文档或参数规范，拒绝无据推测。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9425,7 +10516,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 2.98,
+          "latency_ms": 2.45,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（知识库未收录关于 `vault` 的运维文档或参数规范，拒绝无据推测。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9443,7 +10537,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.41,
+          "latency_ms": 3.16,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（知识库未收录关于 `windows server` 的运维文档或参数规范，拒绝无据推测。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9461,7 +10558,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 3.17,
+          "latency_ms": 3.43,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（知识库未收录关于 `pulsar` 的运维文档或参数规范，拒绝无据推测。）。请补充相关运维手册或确认问题范围后再试。"
         },
         {
@@ -9479,7 +10579,10 @@
           "answer_relevancy": 1.0,
           "citation_precision": 1.0,
           "hallucinated": false,
-          "latency_ms": 2.15,
+          "latency_ms": 2.22,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model": "refusal-gate",
           "answer_preview": "抱歉，当前运维知识库中未检索到足够依据回答该问题（问题属于非运维知识库范围（out_of_scope），无法提供可靠依据。）。请补充相关运维手册或确认问题范围后再试。"
         }
       ]

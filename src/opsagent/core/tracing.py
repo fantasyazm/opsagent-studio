@@ -6,10 +6,11 @@ import json
 import os
 import time
 import uuid
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 from opsagent.config import Settings, get_settings
 from opsagent.core.schemas import TraceSpan
@@ -88,9 +89,13 @@ class TraceRecorder:
 
     @classmethod
     def load_trace(cls, trace_id: str, traces_dir: Path | None = None) -> list[TraceSpan]:
-        """从本地 JSONL 加载指定 trace_id 的所有 Span。"""
-        base = traces_dir or get_settings().traces_dir
-        path = base / f"{trace_id}.jsonl"
+        """从本地 JSONL 加载指定 trace_id 的所有 Span（带纵深路径遍历防护）。"""
+        if not trace_id or "/" in trace_id or "\\" in trace_id or ".." in trace_id:
+            raise ValueError(f"非法 trace_id（拒绝路径穿越）: {trace_id}")
+        base = (traces_dir or get_settings().traces_dir).resolve()
+        path = (base / f"{trace_id}.jsonl").resolve()
+        if not path.is_relative_to(base) or path.parent != base:
+            raise ValueError(f"非法 trace_id 路径（越界目录访问已拦截）: {trace_id}")
         if not path.exists():
             return []
         spans: list[TraceSpan] = []

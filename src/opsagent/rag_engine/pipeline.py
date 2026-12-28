@@ -6,8 +6,9 @@ import asyncio
 import json
 import re
 import time
+from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import Any, AsyncIterator, Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -90,20 +91,40 @@ class RAGPipeline:
         if retriever is not None:
             self.chunks = list(retriever.chunks)
 
+    def close(self) -> None:
+        """安全回收底层 HybridRetriever 持有的线程池资源。"""
+        if self.retriever is not None:
+            self.retriever.close()
+            self.retriever = None
+
+    def __enter__(self) -> RAGPipeline:
+        return self
+
+    def __exit__(self, *args: Any) -> None:
+        self.close()
+
     def build_index(self, *, force: bool = False) -> int:
         """构建或加载持久化分块索引，返回分块总数。"""
         if not force and self.cache_path.exists():
             try:
                 raw = json.loads(self.cache_path.read_text(encoding="utf-8"))
-                self.chunks = [DocumentChunk.model_validate(item) for item in raw]
-                self.retriever = HybridRetriever(self.chunks, settings=self.settings)
+                new_chunks = [DocumentChunk.model_validate(item) for item in raw]
+                new_retriever = HybridRetriever(new_chunks, settings=self.settings)
+                if self.retriever is not None:
+                    self.retriever.close()
+                self.chunks = new_chunks
+                self.retriever = new_retriever
                 return len(self.chunks)
             except Exception:  # noqa: BLE001
                 pass
 
         parse_mode = "naive" if self.variant == "naive_dense" else "enhanced"
-        self.chunks = load_corpus(self.sandbox_dir, mode=parse_mode)
-        self.retriever = HybridRetriever(self.chunks, settings=self.settings)
+        new_chunks = load_corpus(self.sandbox_dir, mode=parse_mode)
+        new_retriever = HybridRetriever(new_chunks, settings=self.settings)
+        if self.retriever is not None:
+            self.retriever.close()
+        self.chunks = new_chunks
+        self.retriever = new_retriever
 
         self.cache_path.parent.mkdir(parents=True, exist_ok=True)
         self.cache_path.write_text(
@@ -448,8 +469,8 @@ class RAGPipeline:
         mode: str | None = None,
         simulate_rerank_timeout: bool = False,
     ) -> AsyncIterator[dict[str, Any]]:
-        """异步 SSE 事件生成器，供 M3 FastAPI `/api/v1/rag/query/stream` 直接接入并落盘 Trace。"""
-        retriever = self.ensure_ready()
+        """异步 SSE 事件生成器，将同步检索/重排/离线生成卸载出事件循环并落盘 Trace。"""
+        retriever = await asyncio.to_thread(self.ensure_ready)
         tracer = TraceRecorder(
             traces_dir=self.traces_dir, settings=self.settings, persist=self.persist_traces
         )
@@ -490,7 +511,9 @@ class RAGPipeline:
 
             if self.variant == "naive_dense":
                 with tracer.span("retrieval", "retriever", {"variant": self.variant}) as sp_ret:
-                    retrieved = retriever.search_dense_only(rewritten, top_k=top_k)
+                    retrieved = await asyncio.to_thread(
+                        retriever.search_dense_only, rewritten, top_k=top_k
+                    )
                     sp_ret.attributes["returned_count"] = len(retrieved)
                 degraded, degrade_reason = False, None
                 yield {
@@ -503,7 +526,9 @@ class RAGPipeline:
                 }
             elif self.variant == "hybrid_rrf":
                 with tracer.span("retrieval", "retriever", {"variant": self.variant}) as sp_ret:
-                    retrieved = retriever.search_hybrid(rewritten, top_k=top_k, candidate_k=20)
+                    retrieved = await asyncio.to_thread(
+                        retriever.search_hybrid, rewritten, top_k=top_k, candidate_k=20
+                    )
                     sp_ret.attributes["returned_count"] = len(retrieved)
                 degraded, degrade_reason = False, None
                 yield {
@@ -516,7 +541,12 @@ class RAGPipeline:
                 }
             else:
                 with tracer.span("retrieval", "retriever", {"variant": self.variant}) as sp_ret:
-                    candidates = retriever.search_hybrid(rewritten, top_k=max(12, top_k * 2), candidate_k=24)
+                    candidates = await asyncio.to_thread(
+                        retriever.search_hybrid,
+                        rewritten,
+                        top_k=max(12, top_k * 2),
+                        candidate_k=24,
+                    )
                     sp_ret.attributes["candidate_count"] = len(candidates)
                 yield {
                     "event": "retrieval",
@@ -527,7 +557,8 @@ class RAGPipeline:
                     },
                 }
                 with tracer.span("rerank", "retriever") as sp_rr:
-                    retrieved, degraded, degrade_reason = retriever.rerank(
+                    retrieved, degraded, degrade_reason = await asyncio.to_thread(
+                        retriever.rerank,
                         rewritten,
                         candidates,
                         top_k=top_k,
@@ -549,7 +580,8 @@ class RAGPipeline:
 
             if use_guardrails:
                 with tracer.span("refusal_gate", "guardrails") as sp_ref:
-                    refused, refusal_reason = should_refuse(
+                    refused, refusal_reason = await asyncio.to_thread(
+                        should_refuse,
                         question,
                         intent,
                         retrieved,
@@ -588,8 +620,11 @@ class RAGPipeline:
                         sp_gen.status = "degraded"
                         sp_gen.attributes["llm_degrade_reason"] = draft.get("llm_degrade_reason")
                 else:
-                    draft = self.replay_engine.generate_rag_draft(
-                        question, retrieved, use_parent_context=use_parent
+                    draft = await asyncio.to_thread(
+                        self.replay_engine.generate_rag_draft,
+                        question,
+                        retrieved,
+                        use_parent_context=use_parent,
                     )
                 sp_gen.tokens_in = int(draft.get("tokens_in", 0))
                 sp_gen.tokens_out = int(draft.get("tokens_out", 0))

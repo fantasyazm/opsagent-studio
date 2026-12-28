@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import sqlite3
+
 import pytest
 
 from opsagent.config import Settings
@@ -11,6 +13,8 @@ from opsagent.mcp_servers.client_manager import (
     list_tools_via_stdio,
 )
 from opsagent.mcp_servers.sql_server import (
+    ALLOWED_TABLES,
+    build_readonly_authorizer,
     query_readonly_sql_impl,
     validate_and_rewrite_readonly_sql,
 )
@@ -45,6 +49,13 @@ MALICIOUS_SQL_CASES = [
     ("non_whitelist_table", "SELECT * FROM approvals LIMIT 10"),
     ("cross_schema_access", "SELECT * FROM main.service_metrics LIMIT 5"),
     ("empty_comment_only", "/* nothing here */ -- only comment"),
+    ("pragma_database_list_tvf", "SELECT p.* FROM service_metrics m JOIN pragma_database_list() p ON 1=1"),
+    ("pragma_table_info_tvf", "SELECT * FROM pragma_table_info('deployments')"),
+    ("pragma_table_info_join", "SELECT m.service, p.name FROM service_metrics m JOIN pragma_table_info('service_metrics') p ON 1=1"),
+    ("with_recursive_cte", "WITH RECURSIVE cnt(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM cnt WHERE x < 1000) SELECT x FROM cnt JOIN service_metrics ON 1=1"),
+    ("randomblob_dos", "SELECT randomblob(100000000) FROM service_metrics LIMIT 1"),
+    ("zeroblob_dos", "SELECT zeroblob(100000000) FROM service_metrics LIMIT 1"),
+    ("load_extension_rce", "SELECT load_extension('evil.so') FROM service_metrics LIMIT 1"),
 ]
 
 
@@ -141,6 +152,49 @@ async def test_real_mcp_stdio_handshake_list_and_call_tools() -> None:
     assert log_res["ok"] is True
     assert log_res["total_matched"] > 0
     assert log_res["error_code_counts"].get("ERR-2001", 0) > 0
+
+
+def test_sqlite_authorizer_and_progress_handler_defense_in_depth() -> None:
+    """验证连接层 Authorizer 即使绕过 AST 也能阻断 PRAGMA/TVF/sqlite_*/危险函数/递归 CTE，并验证步数熔断。"""
+    cfg = Settings(LLM_MODE="replay")
+    ro_uri = f"{cfg.metrics_db_path.resolve().as_uri()}?mode=ro"
+    conn = sqlite3.connect(ro_uri, uri=True, timeout=5.0)
+    try:
+        conn.execute("PRAGMA query_only = ON;")
+        conn.set_authorizer(build_readonly_authorizer(ALLOWED_TABLES))
+
+        # 合法 JOIN + 聚合 + 非递归 CTE 正常通过
+        rows = conn.execute(
+            "WITH dep AS (SELECT service, version FROM deployments) "
+            "SELECT m.service, ROUND(AVG(m.p99_latency_ms), 2) AS avg_p99, COUNT(*) AS cnt "
+            "FROM service_metrics m JOIN dep d ON m.service = d.service "
+            "GROUP BY m.service LIMIT 5"
+        ).fetchall()
+        assert len(rows) >= 1
+
+        # 危险语句在 Authorizer 层一律拒绝
+        for bad_sql in (
+            "PRAGMA database_list",
+            "SELECT * FROM pragma_database_list()",
+            "SELECT * FROM pragma_table_info('deployments')",
+            "SELECT name FROM sqlite_master",
+            "SELECT randomblob(16) FROM service_metrics LIMIT 1",
+            "SELECT zeroblob(16) FROM service_metrics LIMIT 1",
+            "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 5) SELECT x FROM c",
+        ):
+            with pytest.raises(sqlite3.DatabaseError):
+                conn.execute(bad_sql).fetchall()
+    finally:
+        conn.close()
+
+    # 验证 set_progress_handler 步数上限防慢查询 DoS
+    res_slow = query_readonly_sql_impl(
+        "SELECT a.service, b.service FROM service_metrics a JOIN service_metrics b ON a.service = b.service",
+        max_vm_steps=10,
+    )
+    assert res_slow["ok"] is False
+    assert res_slow["blocked"] is True
+    assert "步数上限" in (res_slow["error"] or "")
 
 
 def test_mcp_tool_manager_registers_all_four_servers() -> None:

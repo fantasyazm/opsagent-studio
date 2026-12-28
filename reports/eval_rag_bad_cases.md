@@ -1,6 +1,7 @@
 # OpsAgent Studio RAG Bad Case 分析清单（`mode=replay`）
 
-- **评测时间（UTC）**：`2026-12-28T10:41:14.217734+00:00`
+- **评测时间（UTC）**：`2026-12-28T14:52:18.080796+00:00`
+- **样本数**：`120`
 
 ## Full System: Hybrid+Rerank+Rewrite+Guardrail（完整企业级链路）（共 18 条）
 

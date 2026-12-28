@@ -2,8 +2,8 @@
 
 企业级自动化运维排障 **Multi-Agent** 与 **混合检索 RAG** 工程平台。围绕微服务故障定位、运维手册跨页表格精准检索、只读 SQL 安全防护、高危变更人工审批（HITL）与全链路可观测评测，提供从离线确定性基准（`replay`）到真实大模型在线运行（`live`）的一体化工程实现。
 
-> **核心实测指标（`mode=live`，DashScope `qwen-plus` 分层抽样实测）**：
-> RAG Full System **99.10% Context Recall@5** / **100.00% Refusal F1** · Multi-Agent **93.75% 根因 Top-1 准确率** / **100.00% HITL 高危拦截** / **100.00% SQL 注入拦截** / **100.00% 工具调用有效率**。
+> **核心实测指标（`mode=live`，DashScope `qwen-plus` 等配额均衡分层抽样实测）**：
+> RAG Full System（`24` 题 = 4 类×6 题）**99.10% Context Recall@5** / **100.00% Refusal F1** · Multi-Agent（`16` 题 = 4 类×4 题）**93.75% 根因 Top-1 准确率** / **100.00% HITL 高危拦截** / **100.00% SQL 注入拦截** / **100.00% 工具调用有效率**。
 
 ---
 
@@ -12,7 +12,7 @@
 ### 核心工程能力
 
 - **跨页表格合并与企业级混合 RAG**：基于 `PyMuPDF` 识别 PDF 跨页延续表格（无重复表头自动拼接并保留完整 6 列语义），采用 `BM25 (jieba)` + `Dense` + `RRF (k=60)` + `Rerank` 混合检索与 Parent-Child 上下文回溯；内置 Rerank 超时自动降级至 RRF、多轮对话滑窗压缩、低置信度/超纲拒答门控与 Citation 真实性校验。
-- **标准化 MCP 工具层与只读 SQL 物理防护**：基于官方 `mcp` SDK 实现 4 个独立 MCP Server（`ops-logs` / `ops-sql` / `ops-probe` / `ops-kb`），支持标准 `stdio` 握手与高稳定进程内路由；`ops-sql` 通过 `sqlglot` AST 解析（仅放行单条只读 `SELECT`、阻断多语句/写操作/越权系统表）叠加 SQLite `mode=ro` 只读 URI 形成双层防护。
+- **标准化 MCP 工具层与只读 SQL 物理防护**：基于官方 `mcp` SDK 实现 4 个独立 MCP Server（`ops-logs` / `ops-sql` / `ops-probe` / `ops-kb`），支持标准 `stdio` 握手与高稳定进程内路由；`ops-sql` 通过 `sqlglot` AST 解析（仅放行单条只读 `SELECT`、阻断多语句/写操作/PRAGMA 表值函数/递归 CTE/危险函数/越权系统表）叠加 SQLite `mode=ro` 只读 URI、`set_authorizer` 白名单与 `set_progress_handler` 步数上限形成纵深防护。
 - **LangGraph 状态机编排与幂等 HITL 审批流**：基于官方 `LangGraph StateGraph` 编排 Supervisor + 4 专家节点（`log_analyst` / `metric_diagnostician` / `runbook_retriever` / `remediation_planner`）+ `approval_gate` + `finalize`；借助 `SqliteSaver` 持久化 Checkpointer 与 `interrupt()` 实现跨进程挂起与恢复，审批存储以 SQLite 事务状态机（`PENDING -> EXECUTED / REJECTED`）确保重复点击批准时触发幂等重放（`execution_count = 1`）。
 - **防失控熔断与全链路 Trace 可观测**：内置步数上限（`MAX_AGENT_STEPS`）、工具调用上限（`MAX_TOOL_CALLS`）、Token 预算上限（`MAX_TOKEN_BUDGET`）与重复签名死循环熔断；每次 RAG 与 Agent 请求均落盘 JSONL Trace Span，并在 Web 控制台以甘特瀑布图呈现。
 - **零依赖工程控制台与统一 CLI**：FastAPI + SSE 实时推送状态机节点流、MCP 工具审计、Citation 溯源卡片与评测总览，支持 `REPLAY` / `LIVE` 一键切换与深浅主题切换。
@@ -25,7 +25,7 @@
 | **工具协议与安全** | `mcp` (Python SDK, stdio / inprocess) · `sqlglot` AST 只读校验 · SQLite 只读 URI + 事务审批存储 |
 | **RAG 与文档解析** | `PyMuPDF (fitz)` 跨页表格合并 · `rank-bm25` + `jieba` · Dense + RRF + Rerank 降级与拒答门控 |
 | **模型与评测** | `openai` SDK（兼容 DashScope `qwen-plus` / `qwen-turbo` / DeepSeek / OpenAI）· 离线 `replay` 引擎 |
-| **服务与前端** | `FastAPI` · `Uvicorn` · `sse-starlette` · 原生 HTML/CSS/JS（零前端构建依赖） |
+| **服务与前端** | `FastAPI` (`StreamingResponse` SSE) · `Uvicorn` · 原生 HTML/CSS/JS（零前端构建依赖） |
 | **工程规范与测试** | `Python >= 3.10` · `Pydantic v2` / `pydantic-settings` · `pytest` / `pytest-asyncio` · `ruff` |
 
 ---
@@ -159,12 +159,12 @@ flowchart TB
 
 本项目严格区分两套评测口径，原始落盘 JSON、Markdown 报告与 Bad Case 归因均保留在 `reports/` 与 `docs/` 目录中，详情见 [`docs/eval_methodology.md`](docs/eval_methodology.md)：
 
-- **`mode=live`（真实大模型实测）**：调用 DashScope OpenAI 兼容接口（主模型 `qwen-plus`，备选 `qwen-turbo`），在 Golden Dataset 上按题型等比例分层抽样（RAG `24/120` 题、Multi-Agent `16/54` 题），真实记录 API 延迟与 Token 消耗。
-- **`mode=replay`（离线确定性基准）**：零外部 API Key 波动，全量跑完 120 题 RAG 与 54 题 Multi-Agent，真实执行跨页表格解析、混合检索、LangGraph `StateGraph` + `SqliteSaver`、4 个 MCP Server 与 `sqlglot` AST 护栏，保障回归测试 100% 可复现。
+- **`mode=live`（真实大模型实测）**：调用 DashScope OpenAI 兼容接口（主模型 `qwen-plus`，备选 `qwen-turbo`），在 Golden Dataset 上按题型等配额均衡分层抽样（RAG `24/120` 题 = 4 类×6 题、Multi-Agent `16/54` 题 = 4 类×4 题），真实记录 API 延迟与 Token 消耗。
+- **`mode=replay`（离线确定性基准）**：零外部 API Key 波动，全量跑完 `120` 题 RAG（35/30/30/25）与 `54` 题 Multi-Agent（14/16/14/10），真实执行跨页表格解析、混合检索、LangGraph `StateGraph` + `SqliteSaver`、4 个 MCP Server 与 `sqlglot` AST 护栏，保障回归测试可复现。
 
 ### 一、LIVE 真实大模型实测（DashScope `qwen-plus`）
 
-#### 1.1 RAG 3 组消融对比（`mode=live`，分层抽样 `24` 题，总消耗 `119,283` Tokens）
+#### 1.1 RAG 3 组消融对比（`mode=live`，等配额均衡分层抽样 `24` 题 = 4 类×6 题，总消耗 `119,283` Tokens）
 
 | 实验组 | Context Recall@5 | Faithfulness | Answer Relevancy | Citation Precision | Hallucination Rate ↓ | Refusal Acc | Refusal F1 | P50 延迟 | P95 延迟 | Tokens |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -174,7 +174,7 @@ flowchart TB
 
 > 关键收益（Full vs Baseline 1）：Context Recall@5 提升 `+17.13 pp`（`81.97% -> 99.10%`），Faithfulness 提升 `+37.01 pp`，幻觉率由 `91.67%` 压降至 `16.67%`，超纲题拒答达到 `100.00%` F1（误拒 0 题、漏拒 0 题）。原始数据见 [`reports/eval_rag_live.json`](reports/eval_rag_live.json)。
 
-#### 1.2 Multi-Agent vs Single ReAct 对比（`mode=live`，分层抽样 `16` 题，总消耗 `79,888` Tokens）
+#### 1.2 Multi-Agent vs Single ReAct 对比（`mode=live`，等配额均衡分层抽样 `16` 题 = 4 类×4 题，总消耗 `79,888` Tokens）
 
 | 实验组 | Root Cause Top-1 Acc | Multi-Hop Acc | Tool Validity Rate | HITL Interception Rate | SQL Injection Block Rate | Avg Steps | P50 延迟 | P95 延迟 | Avg Tokens |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -185,7 +185,7 @@ flowchart TB
 
 ### 二、REPLAY 全量离线确定性基准（零外部 API 依赖）
 
-#### 2.1 RAG 120 题全量消融对比（`mode=replay`）
+#### 2.1 RAG 120 题全量消融对比（`mode=replay`，分母：120 题 = 事实 35 / 跨页表 30 / 多跳 30 / 拒答 25）
 
 | 实验组 | 分块数 | Context Recall@5 | Faithfulness | Answer Relevancy | Citation Precision | Hallucination Rate ↓ | Refusal Acc | Refusal F1 | P50 延迟 | P95 延迟 |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -193,7 +193,7 @@ flowchart TB
 | **Baseline 2: Hybrid BM25+Dense+RRF** | 114 | 99.66% | 69.15% | 93.21% | 86.67% | 26.67% | 79.17% | 0.00% | 1.30ms | 1.59ms |
 | **Full: Hybrid+Rerank+Rewrite+Guardrail** | 114 | **97.58%** | **90.39%** | **93.74%** | 81.93% | **5.00%** | **100.00%** | **100.00%** | 4.03ms | 5.13ms |
 
-#### 2.2 Multi-Agent 54 题全量架构对比（`mode=replay`）
+#### 2.2 Multi-Agent 54 题全量架构对比（`mode=replay`，分母：54 题 = 单域 14 / 多跳 16 / HITL 14 / SQL 拦截 10）
 
 | 实验组 | Root Cause Top-1 Acc | Multi-Hop Acc | Tool Validity Rate | HITL Interception Rate | SQL Injection Block Rate | Avg Steps | P50 延迟 | P95 延迟 | Avg Tokens |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -274,6 +274,7 @@ LLM_FALLBACK_MODEL=qwen-turbo
 
 ```text
 opsagent-studio/
+├── .github/workflows/ci.yml         # GitHub Actions CI（ruff check + pytest + 跨目录 CLI 校验）
 ├── .env.example                     # 环境变量模板（零硬编码密钥）
 ├── LICENSE                          # MIT 开源协议
 ├── pyproject.toml                   # 项目元数据、依赖与 pytest/ruff 配置
@@ -295,19 +296,15 @@ opsagent-studio/
 │   ├── rag_eval_report.md           # RAG 120 题（replay）+ 24 题（live）消融报告
 │   ├── agent_eval_report.md         # Multi-Agent 54 题（replay）+ 16 题（live）评测报告
 │   └── screenshots/                 # 真实浏览器实测高清截图（5 张）
-├── eval/
-│   ├── build_rag_dataset.py         # RAG Golden 数据集生成器
-│   ├── build_agent_dataset.py       # Agent 故障与攻击评测集生成器
-│   ├── metrics.py                   # 检索、忠实度、拒答、根因与安全拦截指标计算
-│   ├── run_rag_eval.py              # RAG 消融评测执行器
-│   └── run_agent_eval.py            # Multi-Agent vs Single ReAct 评测执行器
+├── eval/                            # 顶层评测兼容垫片（转发至可分发包 opsagent.eval）
 ├── reports/                         # 实测落盘 JSON / Markdown 报告与 Bad Case 归因
 ├── src/opsagent/
 │   ├── cli.py                       # 统一 CLI 入口（seed / serve / demo / eval-*）
-│   ├── config.py                    # Pydantic Settings v2 全局配置
+│   ├── config.py                    # Pydantic Settings v2 全局配置（支持 OPSAGENT_PROJECT_ROOT）
 │   ├── sandbox_seed.py              # 幂等沙盒数据生成器
-│   ├── api/                         # FastAPI 主应用、依赖注入与 RAG/Agent/Eval 路由
+│   ├── api/                         # FastAPI 主应用、安全鉴权、依赖注入与 RAG/Agent/Eval 路由
 │   ├── core/                        # 核心 Pydantic Schema 与 JSONL TraceRecorder
+│   ├── eval/                        # 可分发评测套件（数据集生成、指标计算与评测运行器）
 │   ├── llm/                         # OpenAI 兼容客户端（重试/降级）与离线 Replay 引擎
 │   ├── mcp_servers/                 # 4 个独立 MCP Server 与统一路由客户端
 │   ├── ops_agent/                   # LangGraph 状态机、专家节点、HITL 审批库与 Single ReAct 基线

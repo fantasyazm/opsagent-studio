@@ -10,15 +10,16 @@ __all__ = [
     "ApprovalStore",
     "OpsAgentRunner",
     "SingleReActBaseline",
+    "ThreadConflictError",
     "compute_approval_id",
 ]
 
 
 def __getattr__(name: str) -> Any:
-    if name == "OpsAgentRunner":
-        from opsagent.ops_agent.graph import OpsAgentRunner
+    if name in ("OpsAgentRunner", "ThreadConflictError"):
+        from opsagent.ops_agent import graph as _graph
 
-        return OpsAgentRunner
+        return getattr(_graph, name)
     if name == "SingleReActBaseline":
         from opsagent.ops_agent.baseline_react import SingleReActBaseline
 

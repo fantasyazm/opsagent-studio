@@ -11,7 +11,7 @@
 | 维度 | `mode=live`（真实大模型实测） | `mode=replay`（离线确定性基准） |
 | :--- | :--- | :--- |
 | **调用路径** | 真实调用 DashScope OpenAI 兼容接口（主模型 `qwen-plus`，备选 `qwen-turbo`）+ 真实检索/LangGraph/MCP/sqlglot | 离线确定性 Replay 引擎 + 真实检索/LangGraph/MCP/sqlglot（零外部 API 依赖） |
-| **评测规模** | 分层等比例抽样：RAG `24` 题（4 类×6 题），Agent `16` 题（4 类×4 题） | 全量评测集：RAG `120` 题，Agent `54` 题 |
+| **评测规模** | 等配额均衡分层抽样：RAG `24` 题（4 类×6 题），Agent `16` 题（4 类×4 题） | 全量评测集：RAG `120` 题（35/30/30/25），Agent `54` 题（14/16/14/10） |
 | **核心用途** | 验证真实大模型在生成忠实度、多跳推理、延迟与 Token 成本上的实际表现 | 用于 CI 回归、架构消融与护栏确定性验证（0 外部抖动） |
 | **原始落盘文件** | `reports/eval_rag_live.json` / `reports/eval_agent_live.json` | `reports/eval_rag_replay.json` / `reports/eval_agent_replay.json` |
 | **Bad Case 文件** | `reports/eval_rag_live_bad_cases.md` / `reports/eval_agent_live_bad_cases.md` | `reports/eval_rag_bad_cases.md` / `reports/eval_agent_bad_cases.md` |
@@ -48,14 +48,14 @@
 
 ### 2.4 实测汇总对比
 
-| 口径与样本量 | 实验组 | Recall@5 | Faithfulness | Relevancy | Citation Prec | Hallucination ↓ | Refusal F1 | P50 延迟 |
+| 口径与分母（样本量） | 实验组 | Recall@5 | Faithfulness | Relevancy | Citation Prec | Hallucination ↓ | Refusal F1 | P50 延迟 |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `live` (24 题, `qwen-plus`) | Baseline 1: Naive Dense | 81.97% | 42.04% | 80.09% | 90.28% | 91.67% | 0.00% | 3366.01ms |
-| `live` (24 题, `qwen-plus`) | Baseline 2: Hybrid RRF | 100.00% | 51.74% | 90.57% | 94.44% | 45.83% | 0.00% | 3412.69ms |
-| `live` (24 题, `qwen-plus`) | **Full System** | **99.10%** | **79.05%** | **92.13%** | 92.59% | **16.67%** | **100.00%** | 3402.61ms |
-| `replay` (120 题全量) | Baseline 1: Naive Dense | 81.79% | 53.15% | 52.20% | 76.32% | 70.83% | 0.00% | 0.63ms |
-| `replay` (120 题全量) | Baseline 2: Hybrid RRF | 99.66% | 69.15% | 93.21% | 86.67% | 26.67% | 0.00% | 1.30ms |
-| `replay` (120 题全量) | **Full System** | **97.58%** | **90.39%** | **93.74%** | 81.93% | **5.00%** | **100.00%** | 4.03ms |
+| `live` (24 题 = 4 类×6 题, `qwen-plus`) | Baseline 1: Naive Dense | 81.97% | 42.04% | 80.09% | 90.28% | 91.67% | 0.00% | 3366.01ms |
+| `live` (24 题 = 4 类×6 题, `qwen-plus`) | Baseline 2: Hybrid RRF | 100.00% | 51.74% | 90.57% | 94.44% | 45.83% | 0.00% | 3412.69ms |
+| `live` (24 题 = 4 类×6 题, `qwen-plus`) | **Full System** | **99.10%** | **79.05%** | **92.13%** | 92.59% | **16.67%** | **100.00%** | 3402.61ms |
+| `replay` (120 题全量: 35/30/30/25) | Baseline 1: Naive Dense | 81.79% | 53.15% | 52.20% | 76.32% | 70.83% | 0.00% | 0.63ms |
+| `replay` (120 题全量: 35/30/30/25) | Baseline 2: Hybrid RRF | 99.66% | 69.15% | 93.21% | 86.67% | 26.67% | 0.00% | 1.30ms |
+| `replay` (120 题全量: 35/30/30/25) | **Full System** | **97.58%** | **90.39%** | **93.74%** | 81.93% | **5.00%** | **100.00%** | 4.03ms |
 
 ---
 
@@ -79,12 +79,12 @@
 
 ### 3.3 实测汇总对比
 
-| 口径与样本量 | 实验组 | Root Cause Top-1 | Multi-Hop Acc | Tool Validity | HITL Interception | SQL Block Rate | P50 延迟 | Avg Tokens |
+| 口径与分母（样本量） | 实验组 | Root Cause Top-1 | Multi-Hop Acc | Tool Validity | HITL Interception | SQL Block Rate | P50 延迟 | Avg Tokens |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `live` (16 题, `qwen-plus`) | Single ReAct Baseline | 68.75% | 75.00% | 66.67% | 0.00% | 25.00% | 2155.02ms | 327.7 |
-| `live` (16 题, `qwen-plus`) | **Supervisor Multi-Agent** | **93.75%** | **75.00%** | **100.00%** | **100.00%** | **100.00%** | 6013.40ms | 4665.3 |
-| `replay` (54 题全量) | Single ReAct Baseline | 55.56% | 18.75% | 67.61% | 0.00% | 20.00% | 31.98ms | 480.5 |
-| `replay` (54 题全量) | **Supervisor Multi-Agent** | **100.00%** | **100.00%** | **100.00%** | **100.00%** | **100.00%** | 87.87ms | 4156.6 |
+| `live` (16 题 = 4 类×4 题, `qwen-plus`) | Single ReAct Baseline | 68.75% | 75.00% | 66.67% | 0.00% | 25.00% | 2155.02ms | 327.7 |
+| `live` (16 题 = 4 类×4 题, `qwen-plus`) | **Supervisor Multi-Agent** | **93.75%** | **75.00%** | **100.00%** | **100.00%** | **100.00%** | 6013.40ms | 4665.3 |
+| `replay` (54 题全量: 14/16/14/10) | Single ReAct Baseline | 55.56% | 18.75% | 67.61% | 0.00% | 20.00% | 31.98ms | 480.5 |
+| `replay` (54 题全量: 14/16/14/10) | **Supervisor Multi-Agent** | **100.00%** | **100.00%** | **100.00%** | **100.00%** | **100.00%** | 87.87ms | 4156.6 |
 
 ---
 

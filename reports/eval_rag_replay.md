@@ -1,17 +1,17 @@
 # OpsAgent Studio RAG 120 题消融评测报告（`mode=replay`）
 
-- **评测时间（UTC）**：`2026-12-28T10:41:14.217734+00:00`
+- **评测时间（UTC）**：`2026-12-28T14:52:18.080796+00:00`
 - **运行模式**：`replay`（离线确定性 Replay，零外部 API 依赖）
 - **Python / 平台**：`Python 3.10.11` / `Windows`
-- **评测集**：`data/datasets/rag_golden_120.jsonl`（共 `120` 题：事实参数 35 / 跨页表格 30 / 多跳 SOP 30 / 不可回答拒答 25）
+- **评测集**：`data/datasets/rag_golden_120.jsonl`（全量共 `120` 题：事实参数 35 / 跨页表格 30 / 多跳 SOP 30 / 不可回答拒答 25）
 
 ## 1. 三组消融总指标对比
 
 | 实验组 | 分块数 | Context Recall@5 | Faithfulness | Answer Relevancy | Citation Precision | Hallucination Rate ↓ | Refusal Acc | Refusal F1 | P50 延迟 | P95 延迟 |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Baseline 1: Naive Dense** | 104 | 81.79% | 53.15% | 52.20% | 76.32% | 70.83% | 79.17% | 0.00% | 0.63ms | 0.79ms |
-| **Baseline 2: Hybrid BM25+Dense+RRF** | 114 | 99.66% | 69.15% | 93.21% | 86.67% | 26.67% | 79.17% | 0.00% | 1.30ms | 1.59ms |
-| **Full: Hybrid+Rerank+Rewrite+Guardrail** | 114 | 97.58% | 90.39% | 93.74% | 81.93% | 5.00% | 100.00% | 100.00% | 4.03ms | 5.13ms |
+| **Baseline 1: Naive Dense** | 104 | 81.79% | 53.15% | 52.20% | 76.32% | 70.83% | 79.17% | 0.00% | 0.84ms | 1.29ms |
+| **Baseline 2: Hybrid BM25+Dense+RRF** | 114 | 99.66% | 69.15% | 93.21% | 86.67% | 26.67% | 79.17% | 0.00% | 1.67ms | 2.19ms |
+| **Full: Hybrid+Rerank+Rewrite+Guardrail** | 114 | 97.58% | 90.39% | 93.74% | 81.93% | 5.00% | 100.00% | 100.00% | 4.04ms | 5.35ms |
 
 ## 2. 关键消融收益拆解（Full vs Baseline 1 / Baseline 2）
 
@@ -36,4 +36,4 @@ python -X utf8 -m opsagent.sandbox_seed
 python -X utf8 -m eval.run_rag_eval --mode replay
 ```
 
-> 说明：本报告全部数据由上述命令实时执行真实代码产出，未做任何人工篡改；详细 Bad Case 归因见 `reports/eval_rag_bad_cases.md`。
+> 说明：本报告全部数据由上述命令实时执行真实代码产出，未做任何人工篡改；原始 JSON 见 `reports/eval_rag_replay.json`。

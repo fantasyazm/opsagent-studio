@@ -143,7 +143,7 @@ def parse_pdf_document(
             # 检测当前页表格标题（如“表 1-1 ...”）
             table_title_hint = f"{doc_title} - 表格"
             for _, txt in non_table_lines:
-                if txt.startswith("表 ") or txt.startswith("表"):
+                if txt.startswith(("表 ", "表")):
                     table_title_hint = txt
 
             if non_table_lines:

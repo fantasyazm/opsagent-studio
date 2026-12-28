@@ -146,11 +146,10 @@ async def get_trace_detail(
     # 计算总跨度（保证瀑布图比例合理，不除以 0）
     span_dicts: list[dict[str, Any]] = []
     max_end_offset = 0.0
-    for sp, st_ms in zip(ordered, start_ts_list):
+    for sp, st_ms in zip(ordered, start_ts_list, strict=True):
         offset_ms = round(max(0.0, (st_ms - min_start) if st_ms is not None else 0.0), 2)
         end_offset = round(offset_ms + float(sp.latency_ms), 2)
-        if end_offset > max_end_offset:
-            max_end_offset = end_offset
+        max_end_offset = max(max_end_offset, end_offset)
         d = sp.model_dump()
         d["offset_ms"] = offset_ms
         d["end_offset_ms"] = end_offset

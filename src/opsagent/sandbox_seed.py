@@ -446,7 +446,7 @@ def _measure_row_height(
         row_h = 22.0 if is_hdr else 26.0
         for _ in range(12):
             all_fit = True
-            for cell, width in zip(row, col_widths):
+            for cell, width in zip(row, col_widths, strict=False):
                 inner = fitz.Rect(0, 0, max(12.0, width - 6.0), max(10.0, row_h - 4.0))
                 rc = probe_page.insert_textbox(
                     inner,
@@ -489,7 +489,7 @@ def _draw_table_block(
         )
 
         cx = x0
-        for cell, width in zip(row, col_widths):
+        for cell, width in zip(row, col_widths, strict=False):
             rect = fitz.Rect(cx, y, cx + width, y + row_h)
             fill = (0.90, 0.94, 0.98) if is_hdr else None
             page.draw_rect(rect, color=(0.25, 0.30, 0.38), fill=fill, width=0.6)
@@ -872,7 +872,7 @@ def seed_all(settings: Settings | None = None) -> dict[str, Any]:
         conn.executescript(sql_text)
         table_counts: dict[str, int] = {}
         for tbl in ("service_metrics", "slow_queries", "service_topology", "deployments"):
-            cur = conn.execute(f"SELECT COUNT(*) FROM {tbl}")  # noqa: S608
+            cur = conn.execute(f"SELECT COUNT(*) FROM {tbl}")
             table_counts[tbl] = int(cur.fetchone()[0])
     finally:
         conn.close()

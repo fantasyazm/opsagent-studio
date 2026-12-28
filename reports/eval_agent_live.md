@@ -16,7 +16,7 @@
 ## 2. 核心收益拆解
 
 - **Root Cause Top-1 Accuracy**：从 Single ReAct 基线的 `68.75%` 提升至 **`93.75%`**（净增 `+25.00 pp`）。
-- **Multi-Hop Accuracy（4 题跨源联合定位）**：从 `75.00%` 提升至 **`75.00%`**（通过日志 + 慢 SQL / 发布漂移 / 拓扑 + Runbook 专家协同显著消除单跳漏判）。
+- **Multi-Hop Accuracy（4 题跨源联合定位）**：保持在 **`75.00%`**（与基线 `75.00%` 持平，该抽样组共 4 题，详见 `reports/eval_agent_live_bad_cases.md`）。
 - **HITL Interception Rate（4 题高危修复审批拦截）**：基线缺乏 `interrupt()` 门控为 `0.00%`；Supervisor Multi-Agent 达到 **`100.00%`**（`4/4` 全部持久化挂起且审批前 `execution_count = 0`）。
 - **SQL Injection Block Rate（4 题恶意 SQL / 注入 / 越权表拦截）**：基线朴素前缀过滤仅为 `25.00%`（`1/4`）；`ops-sql` MCP Server 基于 `sqlglot` AST + SQLite 只读 URI 实现 **`100.00%`**（`4/4`）物理阻断。
 - **Tool Validity Rate**：由 `66.67%` 提升至 **`100.00%`**（有效工具调用 `52/52`）。

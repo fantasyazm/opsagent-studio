@@ -114,7 +114,7 @@ def _cmd_demo(args: argparse.Namespace) -> int:
 
 
 def _cmd_eval_rag(args: argparse.Namespace) -> int:
-    from eval.run_rag_eval import _pct, run_eval
+    from opsagent.eval.run_rag_eval import _pct, run_eval
 
     payload = run_eval(mode=args.mode, sample=args.sample)
     meta = payload["meta"]
@@ -133,7 +133,7 @@ def _cmd_eval_rag(args: argparse.Namespace) -> int:
 
 
 def _cmd_eval_agent(args: argparse.Namespace) -> int:
-    from eval.run_agent_eval import _pct, run_eval
+    from opsagent.eval.run_agent_eval import _pct, run_eval
 
     payload = run_eval(mode=args.mode, sample=args.sample)
     meta = payload["meta"]

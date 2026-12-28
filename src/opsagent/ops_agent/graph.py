@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import sqlite3
+import threading
 import uuid
+from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import Any, AsyncIterator
+from typing import Any
 
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
@@ -18,6 +21,10 @@ from opsagent.mcp_servers.client_manager import MCPToolManager
 from opsagent.ops_agent.approval_store import ApprovalStore
 from opsagent.ops_agent.nodes import OpsAgentNodes
 from opsagent.ops_agent.state import OpsAgentState
+
+
+class ThreadConflictError(RuntimeError):
+    """当调用方复用已处于挂起/存在未决审批状态的 thread_id 发起新诊断时抛出。"""
 
 
 def _extract_interrupt_payload(raw_output: dict[str, Any]) -> dict[str, Any] | None:
@@ -76,7 +83,12 @@ class OpsAgentRunner:
             self.tool_manager.approval_store = self.approval_store
 
         self._tracers: dict[str, TraceRecorder] = {}
-        self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
+        self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False, timeout=10.0)
+        try:
+            self._conn.execute("PRAGMA journal_mode=WAL;")
+            self._conn.execute("PRAGMA busy_timeout=5000;")
+        except sqlite3.Error:
+            pass
         self.checkpointer = SqliteSaver(self._conn)
         self.checkpointer.setup()
 
@@ -121,10 +133,8 @@ class OpsAgentRunner:
 
     def close(self) -> None:
         """安全关闭 SQLite Checkpointer 连接。"""
-        try:
+        with contextlib.suppress(Exception):
             self._conn.close()
-        except Exception:  # noqa: BLE001
-            pass
 
     def __enter__(self) -> OpsAgentRunner:
         return self
@@ -232,6 +242,28 @@ class OpsAgentRunner:
             }
         return report
 
+    def ensure_thread_available(self, thread_id: str) -> None:
+        """校验目标 thread_id 当前未处于中断挂起态且无未决 PENDING 审批单，防止复用覆盖遗留孤儿审批单。"""
+        tid = (thread_id or "").strip()
+        if not tid:
+            return
+        pending_rec = self.approval_store.get_pending_by_thread(tid)
+        if pending_rec is not None:
+            raise ThreadConflictError(
+                f"线程 `{tid}` 存在未决挂起审批单 `{pending_rec['approval_id']}`（status=PENDING），"
+                "请先通过审批接口完成批准/拒绝，或使用新的 thread_id 发起诊断。"
+            )
+        config = {"configurable": {"thread_id": tid}}
+        snapshot = self.app.get_state(config)
+        if snapshot:
+            has_interrupts = any(
+                bool(getattr(task, "interrupts", None)) for task in (snapshot.tasks or ())
+            )
+            if has_interrupts or bool(snapshot.next):
+                raise ThreadConflictError(
+                    f"线程 `{tid}` 当前正处于中断挂起状态，禁止覆写发起新诊断，请先恢复或更换新的 thread_id。"
+                )
+
     def diagnose(
         self,
         query: str,
@@ -244,6 +276,8 @@ class OpsAgentRunner:
     ) -> dict[str, Any]:
         """执行多智能体故障诊断；高危动作将通过 LangGraph interrupt() 持久化挂起。"""
         tid = thread_id or f"thr_{uuid.uuid4().hex[:12]}"
+        if thread_id:
+            self.ensure_thread_available(tid)
         eff_mode = mode or self.mode
         tracer = TraceRecorder(
             traces_dir=self.traces_dir, settings=self.settings, persist=self.persist_traces
@@ -385,8 +419,11 @@ class OpsAgentRunner:
         max_tool_calls: int | None = None,
         max_token_budget: int | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
-        """异步事件流生成器：按节点推进输出 node_start / tool_call / node_end / hitl_interrupt / done。"""
+        """异步事件流生成器：通过后台线程 + 有界 asyncio.Queue 卸载同步图执行，不阻塞事件循环。"""
         tid = thread_id or f"thr_{uuid.uuid4().hex[:12]}"
+        if thread_id:
+            await asyncio.to_thread(self.ensure_thread_available, tid)
+
         eff_mode = mode or self.mode
         tracer = TraceRecorder(
             traces_dir=self.traces_dir, settings=self.settings, persist=self.persist_traces
@@ -403,75 +440,140 @@ class OpsAgentRunner:
             max_token_budget=max_token_budget,
         )
         config = {"configurable": {"thread_id": tid}}
-        emitted_tool_calls = 0
+
+        loop = asyncio.get_running_loop()
+        queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue(maxsize=64)
+        stop_event = threading.Event()
+
+        def _enqueue(kind: str, payload: Any) -> bool:
+            if stop_event.is_set() and kind == "event":
+                return False
+            try:
+                fut = asyncio.run_coroutine_threadsafe(queue.put((kind, payload)), loop)
+                fut.result(timeout=30.0)
+                return True
+            except Exception:  # noqa: BLE001
+                return False
+
+        def _worker() -> None:
+            emitted_tool_calls = 0
+            try:
+                with tracer.span(
+                    "ops_agent_diagnose_stream",
+                    "langgraph",
+                    {"thread_id": tid, "mode": eff_mode},
+                ) as root_sp:
+                    for chunk in self.app.stream(init_state, config=config, stream_mode="updates"):
+                        if stop_event.is_set():
+                            return
+                        for node_name, delta in chunk.items():
+                            if stop_event.is_set():
+                                return
+                            if node_name == "__interrupt__":
+                                first = delta[0] if isinstance(delta, (list, tuple)) and delta else delta
+                                payload = getattr(first, "value", first)
+                                root_sp.status = "interrupted"
+                                if not _enqueue(
+                                    "event",
+                                    {
+                                        "event": "hitl_interrupt",
+                                        "data": dict(payload) if isinstance(payload, dict) else {"value": payload},
+                                    },
+                                ):
+                                    return
+                                continue
+
+                            if not _enqueue(
+                                "event",
+                                {
+                                    "event": "node_start",
+                                    "data": {"node": node_name, "thread_id": tid, "trace_id": tracer.trace_id},
+                                },
+                            ):
+                                return
+                            if isinstance(delta, dict):
+                                new_tools = delta.get("tool_calls") or []
+                                if len(new_tools) > emitted_tool_calls:
+                                    for tc in new_tools[emitted_tool_calls:]:
+                                        if not _enqueue("event", {"event": "tool_call", "data": tc}):
+                                            return
+                                    emitted_tool_calls = len(new_tools)
+                                if not _enqueue(
+                                    "event",
+                                    {
+                                        "event": "node_end",
+                                        "data": {
+                                            "node": node_name,
+                                            "next_node": delta.get("next_node"),
+                                            "step_count": delta.get("step_count"),
+                                            "risk_level": delta.get("risk_level"),
+                                            "circuit_broken": delta.get("circuit_broken", False),
+                                            "root_cause_category": delta.get("root_cause_category"),
+                                        },
+                                    },
+                                ):
+                                    return
+
+                    if stop_event.is_set():
+                        return
+                    snapshot = self.app.get_state(config)
+                    values = dict(snapshot.values or {}) if snapshot else {}
+                    pending_interrupts = []
+                    if snapshot and snapshot.tasks:
+                        for task in snapshot.tasks:
+                            if getattr(task, "interrupts", None):
+                                pending_interrupts.extend(task.interrupts)
+                    if pending_interrupts:
+                        values["__interrupt__"] = pending_interrupts
+                        root_sp.status = "interrupted"
+                    final_payload = self._format_graph_output(values, tid, tracer.trace_id)
+                    if final_payload.get("circuit_broken"):
+                        root_sp.status = "degraded"
+                        root_sp.attributes["circuit_break_reason"] = final_payload.get("circuit_break_reason")
+
+                _enqueue(
+                    "event",
+                    {
+                        "event": "trace",
+                        "data": {
+                            "trace_id": tracer.trace_id,
+                            "span_count": len(tracer.spans),
+                            "spans": [s.model_dump() for s in tracer.spans],
+                        },
+                    },
+                )
+                _enqueue("event", {"event": "done", "data": final_payload})
+            except Exception as exc:  # noqa: BLE001
+                _enqueue("error", exc)
+            finally:
+                self._tracers.pop(tracer.trace_id, None)
+                _enqueue("eof", None)
+
+        worker_thread = threading.Thread(
+            target=_worker,
+            name=f"opsagent-stream-{tid[:12]}",
+            daemon=True,
+        )
+        worker_thread.start()
 
         try:
-            with tracer.span(
-                "ops_agent_diagnose_stream",
-                "langgraph",
-                {"thread_id": tid, "mode": eff_mode},
-            ) as root_sp:
-                for chunk in self.app.stream(init_state, config=config, stream_mode="updates"):
-                    for node_name, delta in chunk.items():
-                        if node_name == "__interrupt__":
-                            first = delta[0] if isinstance(delta, (list, tuple)) and delta else delta
-                            payload = getattr(first, "value", first)
-                            root_sp.status = "interrupted"
-                            yield {
-                                "event": "hitl_interrupt",
-                                "data": dict(payload) if isinstance(payload, dict) else {"value": payload},
-                            }
-                            continue
-
-                        yield {
-                            "event": "node_start",
-                            "data": {"node": node_name, "thread_id": tid, "trace_id": tracer.trace_id},
-                        }
-                        if isinstance(delta, dict):
-                            new_tools = delta.get("tool_calls") or []
-                            if len(new_tools) > emitted_tool_calls:
-                                for tc in new_tools[emitted_tool_calls:]:
-                                    yield {"event": "tool_call", "data": tc}
-                                emitted_tool_calls = len(new_tools)
-                            yield {
-                                "event": "node_end",
-                                "data": {
-                                    "node": node_name,
-                                    "next_node": delta.get("next_node"),
-                                    "step_count": delta.get("step_count"),
-                                    "risk_level": delta.get("risk_level"),
-                                    "circuit_broken": delta.get("circuit_broken", False),
-                                    "root_cause_category": delta.get("root_cause_category"),
-                                },
-                            }
-                        await asyncio.sleep(0)
-
-                snapshot = self.app.get_state(config)
-                values = dict(snapshot.values or {}) if snapshot else {}
-                pending_interrupts = []
-                if snapshot and snapshot.tasks:
-                    for task in snapshot.tasks:
-                        if getattr(task, "interrupts", None):
-                            pending_interrupts.extend(task.interrupts)
-                if pending_interrupts:
-                    values["__interrupt__"] = pending_interrupts
-                    root_sp.status = "interrupted"
-                final_payload = self._format_graph_output(values, tid, tracer.trace_id)
-                if final_payload.get("circuit_broken"):
-                    root_sp.status = "degraded"
-                    root_sp.attributes["circuit_break_reason"] = final_payload.get("circuit_break_reason")
-
-            yield {
-                "event": "trace",
-                "data": {
-                    "trace_id": tracer.trace_id,
-                    "span_count": len(tracer.spans),
-                    "spans": [s.model_dump() for s in tracer.spans],
-                },
-            }
-            yield {"event": "done", "data": final_payload}
+            while True:
+                kind, payload = await queue.get()
+                if kind == "event":
+                    yield payload
+                elif kind == "error":
+                    raise payload
+                elif kind == "eof":
+                    break
         finally:
-            self._tracers.pop(tracer.trace_id, None)
+            stop_event.set()
+            # 消费残留队列项避免工作线程在 put 上阻塞
+            while not queue.empty():
+                try:
+                    queue.get_nowait()
+                except asyncio.QueueEmpty:
+                    break
+            await asyncio.to_thread(worker_thread.join, 5.0)
 
     def get_thread_state(self, thread_id: str) -> dict[str, Any]:
         """查询指定 thread_id 在 SqliteSaver 中的当前状态与中断详情。"""

@@ -7,10 +7,12 @@ import json
 import os
 import sys
 import time
+from collections import deque
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from mcp import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
@@ -120,20 +122,22 @@ async def list_tools_via_stdio(
     params = _build_stdio_params(server_name, settings=settings)
 
     async def _run() -> list[dict[str, Any]]:
-        async with stdio_client(params) as (read_stream, write_stream):
-            async with ClientSession(read_stream, write_stream) as session:
-                await session.initialize()
-                tools_resp = await session.list_tools()
-                return [
-                    {
-                        "name": t.name,
-                        "description": t.description or "",
-                        "input_schema": getattr(t, "inputSchema", None)
-                        or getattr(t, "input_schema", None)
-                        or {},
-                    }
-                    for t in tools_resp.tools
-                ]
+        async with (
+            stdio_client(params) as (read_stream, write_stream),
+            ClientSession(read_stream, write_stream) as session,
+        ):
+            await session.initialize()
+            tools_resp = await session.list_tools()
+            return [
+                {
+                    "name": t.name,
+                    "description": t.description or "",
+                    "input_schema": getattr(t, "inputSchema", None)
+                    or getattr(t, "input_schema", None)
+                    or {},
+                }
+                for t in tools_resp.tools
+            ]
 
     return await asyncio.wait_for(_run(), timeout=timeout_sec)
 
@@ -150,11 +154,13 @@ async def call_tool_via_stdio(
     params = _build_stdio_params(server_name, settings=settings)
 
     async def _run() -> dict[str, Any]:
-        async with stdio_client(params) as (read_stream, write_stream):
-            async with ClientSession(read_stream, write_stream) as session:
-                await session.initialize()
-                res = await session.call_tool(tool_name, arguments)
-                return _parse_mcp_call_result(res)
+        async with (
+            stdio_client(params) as (read_stream, write_stream),
+            ClientSession(read_stream, write_stream) as session,
+        ):
+            await session.initialize()
+            res = await session.call_tool(tool_name, arguments)
+            return _parse_mcp_call_result(res)
 
     return await asyncio.wait_for(_run(), timeout=timeout_sec)
 
@@ -180,7 +186,7 @@ class MCPToolManager:
         self.approval_store = approval_store or ApprovalStore(settings=self.settings)
         self.rag_pipeline = rag_pipeline
         self.default_timeout_sec = default_timeout_sec
-        self.audit_log: list[dict[str, Any]] = []
+        self.audit_log: deque[dict[str, Any]] = deque(maxlen=1000)
         self._overrides: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {}
 
     def register_override(
