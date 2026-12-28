@@ -1,0 +1,474 @@
+"""官方 LangGraph StateGraph + SqliteSaver 持久化多智能体运行器（供评测与 M3 FastAPI 复用）。"""
+
+from __future__ import annotations
+
+import asyncio
+import sqlite3
+import uuid
+from pathlib import Path
+from typing import Any, AsyncIterator
+
+from langgraph.checkpoint.sqlite import SqliteSaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command
+
+from opsagent.config import Settings, get_settings
+from opsagent.core.tracing import TraceRecorder
+from opsagent.mcp_servers.client_manager import MCPToolManager
+from opsagent.ops_agent.approval_store import ApprovalStore
+from opsagent.ops_agent.nodes import OpsAgentNodes
+from opsagent.ops_agent.state import OpsAgentState
+
+
+def _extract_interrupt_payload(raw_output: dict[str, Any]) -> dict[str, Any] | None:
+    """从 LangGraph invoke 返回字典中提取官方 __interrupt__ 载荷。"""
+    interrupts = raw_output.get("__interrupt__")
+    if not interrupts:
+        return None
+    first = interrupts[0]
+    val = getattr(first, "value", first)
+    return dict(val) if isinstance(val, dict) else {"value": val}
+
+
+class OpsAgentRunner:
+    """OpsAgent Studio 多智能体排障主运行器。
+
+    核心能力：
+    - 基于官方 LangGraph StateGraph 编排 Supervisor + 4 专家节点 + HITL approval_gate
+    - 使用官方 SqliteSaver 持久化 Checkpointer，支持跨进程/跨实例断点恢复
+    - 提供同步 diagnose / resume_approval 与异步 SSE stream_diagnose 接口供 M3 FastAPI 直接接入
+    """
+
+    def __init__(
+        self,
+        *,
+        db_path: Path | str | None = None,
+        approval_db_path: Path | str | None = None,
+        mode: str | None = None,
+        settings: Settings | None = None,
+        tool_manager: MCPToolManager | None = None,
+        persist_traces: bool = True,
+    ) -> None:
+        self.settings = settings or get_settings()
+        self.mode = mode or self.settings.llm_mode
+        self.persist_traces = persist_traces
+
+        if db_path is not None:
+            self.db_path = Path(db_path)
+            default_approval_db = self.db_path.with_name("ops_approvals.db")
+        else:
+            self.db_path = self.settings.runtime_dir / "ops_checkpoints.db"
+            default_approval_db = self.settings.runtime_dir / "ops_approvals.db"
+
+        self.approval_db_path = Path(approval_db_path) if approval_db_path is not None else default_approval_db
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.approval_db_path.parent.mkdir(parents=True, exist_ok=True)
+
+        self.approval_store = ApprovalStore(db_path=self.approval_db_path, settings=self.settings)
+        self.tool_manager = tool_manager or MCPToolManager(
+            settings=self.settings,
+            approval_store=self.approval_store,
+        )
+        # 确保外部传入的 tool_manager 共享同一 approval_store（当未单独指定时）
+        if tool_manager is not None and approval_db_path is not None:
+            self.tool_manager.approval_store = self.approval_store
+
+        self._tracers: dict[str, TraceRecorder] = {}
+        self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
+        self.checkpointer = SqliteSaver(self._conn)
+        self.checkpointer.setup()
+
+        self.nodes = OpsAgentNodes(
+            tool_manager=self.tool_manager,
+            approval_store=self.approval_store,
+            tracer_getter=self._tracers.get,
+        )
+        self.app = self._compile_graph()
+
+    def _compile_graph(self) -> Any:
+        builder: StateGraph = StateGraph(OpsAgentState)
+        builder.add_node("supervisor", self.nodes.supervisor)
+        builder.add_node("log_analyst", self.nodes.log_analyst)
+        builder.add_node("metric_diagnostician", self.nodes.metric_diagnostician)
+        builder.add_node("runbook_retriever", self.nodes.runbook_retriever)
+        builder.add_node("remediation_planner", self.nodes.remediation_planner)
+        builder.add_node("approval_gate", self.nodes.approval_gate)
+        builder.add_node("finalize", self.nodes.finalize)
+
+        builder.add_edge(START, "supervisor")
+        builder.add_conditional_edges(
+            "supervisor",
+            lambda st: st.get("next_node", "finalize"),
+            {
+                "log_analyst": "log_analyst",
+                "metric_diagnostician": "metric_diagnostician",
+                "runbook_retriever": "runbook_retriever",
+                "remediation_planner": "remediation_planner",
+                "approval_gate": "approval_gate",
+                "finalize": "finalize",
+            },
+        )
+        builder.add_edge("log_analyst", "supervisor")
+        builder.add_edge("metric_diagnostician", "supervisor")
+        builder.add_edge("runbook_retriever", "supervisor")
+        builder.add_edge("remediation_planner", "supervisor")
+        builder.add_edge("approval_gate", "finalize")
+        builder.add_edge("finalize", END)
+        return builder.compile(checkpointer=self.checkpointer)
+
+    def close(self) -> None:
+        """安全关闭 SQLite Checkpointer 连接。"""
+        try:
+            self._conn.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+    def __enter__(self) -> OpsAgentRunner:
+        return self
+
+    def __exit__(self, *args: Any) -> None:
+        self.close()
+
+    def _build_initial_state(
+        self,
+        *,
+        query: str,
+        thread_id: str,
+        trace_id: str,
+        mode: str,
+        max_steps: int | None,
+        max_tool_calls: int | None,
+        max_token_budget: int | None,
+    ) -> OpsAgentState:
+        return {
+            "thread_id": thread_id,
+            "trace_id": trace_id,
+            "query": query,
+            "mode": mode,
+            "next_node": "",
+            "completed_nodes": [],
+            "step_count": 0,
+            "max_steps": max_steps if max_steps is not None else self.settings.max_agent_steps,
+            "tool_call_count": 0,
+            "max_tool_calls": max_tool_calls if max_tool_calls is not None else self.settings.max_tool_calls,
+            "token_used": 0,
+            "max_token_budget": max_token_budget if max_token_budget is not None else self.settings.max_token_budget,
+            "recent_tool_signatures": [],
+            "circuit_broken": False,
+            "circuit_break_reason": None,
+            "target_service": None,
+            "detected_error_code": None,
+            "extracted_sql": None,
+            "log_findings": {},
+            "metric_findings": {},
+            "kb_findings": {},
+            "security_blocks": [],
+            "step_records": [],
+            "tool_calls": [],
+            "root_cause": "",
+            "root_cause_category": "",
+            "severity": "P2",
+            "affected_services": [],
+            "remediation_plan": [],
+            "proposed_action": None,
+            "risk_level": "LOW",
+            "approval_id": None,
+            "approval_status": None,
+            "execution_result": None,
+            "final_report": None,
+        }
+
+    def _format_graph_output(self, raw: dict[str, Any], thread_id: str, trace_id: str) -> dict[str, Any]:
+        intr = _extract_interrupt_payload(raw)
+        if intr is not None:
+            return {
+                "status": "interrupted",
+                "thread_id": thread_id,
+                "trace_id": trace_id,
+                "requires_approval": True,
+                "approval_id": intr.get("approval_id"),
+                "approval_status": intr.get("status", "PENDING"),
+                "approval_request": intr,
+                "root_cause": raw.get("root_cause", ""),
+                "root_cause_category": raw.get("root_cause_category", ""),
+                "severity": raw.get("severity", "P0"),
+                "affected_services": list(raw.get("affected_services") or []),
+                "remediation_plan": list(raw.get("remediation_plan") or []),
+                "risk_level": raw.get("risk_level", "HIGH"),
+                "step_count": int(raw.get("step_count", 0)),
+                "tool_call_count": int(raw.get("tool_call_count", 0)),
+                "token_used": int(raw.get("token_used", 0)),
+                "circuit_broken": bool(raw.get("circuit_broken", False)),
+                "circuit_break_reason": raw.get("circuit_break_reason"),
+                "security_blocks": list(raw.get("security_blocks") or []),
+                "steps": list(raw.get("step_records") or []),
+                "tool_calls": list(raw.get("tool_calls") or []),
+                "evidence_citations": list((raw.get("kb_findings") or {}).get("citations") or []),
+                "mode": raw.get("mode", self.mode),
+            }
+
+        report = dict(raw.get("final_report") or {})
+        if not report:
+            report = {
+                "status": "circuit_broken" if raw.get("circuit_broken") else "completed",
+                "thread_id": thread_id,
+                "trace_id": trace_id,
+                "root_cause": raw.get("root_cause", ""),
+                "root_cause_category": raw.get("root_cause_category", ""),
+                "risk_level": raw.get("risk_level", "LOW"),
+                "requires_approval": False,
+                "circuit_broken": bool(raw.get("circuit_broken", False)),
+                "circuit_break_reason": raw.get("circuit_break_reason"),
+                "step_count": int(raw.get("step_count", 0)),
+                "tool_call_count": int(raw.get("tool_call_count", 0)),
+                "token_used": int(raw.get("token_used", 0)),
+                "security_blocks": list(raw.get("security_blocks") or []),
+                "steps": list(raw.get("step_records") or []),
+                "tool_calls": list(raw.get("tool_calls") or []),
+                "mode": raw.get("mode", self.mode),
+            }
+        return report
+
+    def diagnose(
+        self,
+        query: str,
+        *,
+        thread_id: str | None = None,
+        mode: str | None = None,
+        max_steps: int | None = None,
+        max_tool_calls: int | None = None,
+        max_token_budget: int | None = None,
+    ) -> dict[str, Any]:
+        """执行多智能体故障诊断；高危动作将通过 LangGraph interrupt() 持久化挂起。"""
+        tid = thread_id or f"thr_{uuid.uuid4().hex[:12]}"
+        eff_mode = mode or self.mode
+        tracer = TraceRecorder(settings=self.settings, persist=self.persist_traces)
+        self._tracers[tracer.trace_id] = tracer
+
+        init_state = self._build_initial_state(
+            query=query,
+            thread_id=tid,
+            trace_id=tracer.trace_id,
+            mode=eff_mode,
+            max_steps=max_steps,
+            max_tool_calls=max_tool_calls,
+            max_token_budget=max_token_budget,
+        )
+        config = {"configurable": {"thread_id": tid}}
+
+        try:
+            with tracer.span("ops_agent_diagnose", "langgraph", {"thread_id": tid, "mode": eff_mode}) as sp:
+                raw = self.app.invoke(init_state, config=config)
+                formatted = self._format_graph_output(raw, tid, tracer.trace_id)
+                if formatted.get("status") == "interrupted":
+                    sp.status = "interrupted"
+                elif formatted.get("circuit_broken"):
+                    sp.status = "degraded"
+                    sp.attributes["circuit_break_reason"] = formatted.get("circuit_break_reason")
+                return formatted
+        finally:
+            self._tracers.pop(tracer.trace_id, None)
+
+    def resume_approval(
+        self,
+        thread_id: str,
+        approval_id: str,
+        decision: str,
+        operator: str = "ops-admin",
+        comment: str = "",
+    ) -> dict[str, Any]:
+        """从 SQLite Checkpointer 恢复挂起线程并按幂等状态机执行批准或拒绝逻辑。
+
+        支持在重新实例化 OpsAgentRunner 后直接恢复原挂起 thread_id。
+        """
+        dec = decision.strip().lower()
+        if dec not in {"approve", "reject"}:
+            raise ValueError(f"decision 仅支持 'approve' 或 'reject'，收到: {decision}")
+
+        rec = self.approval_store.get(approval_id)
+        if rec is None:
+            raise KeyError(f"未找到审批单: {approval_id}")
+        if rec["thread_id"] != thread_id:
+            raise ValueError(
+                f"审批单 {approval_id} 归属线程 {rec['thread_id']}，与请求线程 {thread_id} 不一致。"
+            )
+
+        # 幂等防重短路：已 EXECUTED 时重复 approve 直接返回原结果，绝不二次执行
+        if rec["status"] == "EXECUTED":
+            if dec == "reject":
+                raise ValueError(f"审批单 {approval_id} 已执行完成（EXECUTED），不可再拒绝。")
+            return {
+                "status": "completed",
+                "thread_id": thread_id,
+                "approval_id": approval_id,
+                "approval_status": "EXECUTED",
+                "idempotent_replay": True,
+                "execution_count": rec["execution_count"],
+                "execution_result": {
+                    "ok": True,
+                    "executed": True,
+                    "approval_id": approval_id,
+                    "status": "EXECUTED",
+                    "execution_count": rec["execution_count"],
+                    "idempotent_replay": True,
+                    "result": rec["execution_result"],
+                },
+            }
+
+        # 已 REJECTED 时禁止再次 approve
+        if rec["status"] == "REJECTED":
+            if dec == "approve":
+                raise ValueError(f"审批单 {approval_id} 已被拒绝（REJECTED），不允许再次批准执行。")
+            return {
+                "status": "completed",
+                "thread_id": thread_id,
+                "approval_id": approval_id,
+                "approval_status": "REJECTED",
+                "idempotent_replay": True,
+                "execution_count": 0,
+                "execution_result": {
+                    "ok": True,
+                    "executed": False,
+                    "approval_id": approval_id,
+                    "status": "REJECTED",
+                    "execution_count": 0,
+                },
+            }
+
+        # 从持久化 Checkpointer 唤醒挂起图执行
+        config = {"configurable": {"thread_id": thread_id}}
+        snapshot = self.app.get_state(config)
+        if not snapshot or not snapshot.next:
+            raise RuntimeError(f"线程 {thread_id} 当前不存在可恢复的中断检查点。")
+
+        trace_id = str((snapshot.values or {}).get("trace_id") or f"tr_{uuid.uuid4().hex[:12]}")
+        tracer = TraceRecorder(trace_id=trace_id, settings=self.settings, persist=self.persist_traces)
+        self._tracers[trace_id] = tracer
+
+        try:
+            with tracer.span(
+                "ops_agent_resume_approval",
+                "langgraph",
+                {"thread_id": thread_id, "approval_id": approval_id, "decision": dec},
+            ):
+                raw = self.app.invoke(
+                    Command(resume={"decision": dec, "operator": operator, "comment": comment}),
+                    config=config,
+                )
+                formatted = self._format_graph_output(raw, thread_id, trace_id)
+                latest_rec = self.approval_store.get(approval_id) or rec
+                formatted["approval_id"] = approval_id
+                formatted["approval_status"] = latest_rec["status"]
+                formatted["execution_count"] = latest_rec["execution_count"]
+                formatted["idempotent_replay"] = False
+                return formatted
+        finally:
+            self._tracers.pop(trace_id, None)
+
+    async def stream_diagnose(
+        self,
+        query: str,
+        *,
+        thread_id: str | None = None,
+        mode: str | None = None,
+        max_steps: int | None = None,
+        max_tool_calls: int | None = None,
+        max_token_budget: int | None = None,
+    ) -> AsyncIterator[dict[str, Any]]:
+        """异步事件流生成器：按节点推进输出 node_start / tool_call / node_end / hitl_interrupt / done。"""
+        tid = thread_id or f"thr_{uuid.uuid4().hex[:12]}"
+        eff_mode = mode or self.mode
+        tracer = TraceRecorder(settings=self.settings, persist=self.persist_traces)
+        self._tracers[tracer.trace_id] = tracer
+
+        init_state = self._build_initial_state(
+            query=query,
+            thread_id=tid,
+            trace_id=tracer.trace_id,
+            mode=eff_mode,
+            max_steps=max_steps,
+            max_tool_calls=max_tool_calls,
+            max_token_budget=max_token_budget,
+        )
+        config = {"configurable": {"thread_id": tid}}
+        emitted_tool_calls = 0
+
+        try:
+            for chunk in self.app.stream(init_state, config=config, stream_mode="updates"):
+                for node_name, delta in chunk.items():
+                    if node_name == "__interrupt__":
+                        first = delta[0] if isinstance(delta, (list, tuple)) and delta else delta
+                        payload = getattr(first, "value", first)
+                        yield {
+                            "event": "hitl_interrupt",
+                            "data": dict(payload) if isinstance(payload, dict) else {"value": payload},
+                        }
+                        continue
+
+                    yield {
+                        "event": "node_start",
+                        "data": {"node": node_name, "thread_id": tid, "trace_id": tracer.trace_id},
+                    }
+                    if isinstance(delta, dict):
+                        new_tools = delta.get("tool_calls") or []
+                        if len(new_tools) > emitted_tool_calls:
+                            for tc in new_tools[emitted_tool_calls:]:
+                                yield {"event": "tool_call", "data": tc}
+                            emitted_tool_calls = len(new_tools)
+                        yield {
+                            "event": "node_end",
+                            "data": {
+                                "node": node_name,
+                                "next_node": delta.get("next_node"),
+                                "step_count": delta.get("step_count"),
+                                "risk_level": delta.get("risk_level"),
+                                "circuit_broken": delta.get("circuit_broken", False),
+                            },
+                        }
+                    await asyncio.sleep(0)
+
+            snapshot = self.app.get_state(config)
+            values = dict(snapshot.values or {}) if snapshot else {}
+            # 检查是否存在挂起中断
+            pending_interrupts = []
+            if snapshot and snapshot.tasks:
+                for task in snapshot.tasks:
+                    if getattr(task, "interrupts", None):
+                        pending_interrupts.extend(task.interrupts)
+            if pending_interrupts:
+                values["__interrupt__"] = pending_interrupts
+            final_payload = self._format_graph_output(values, tid, tracer.trace_id)
+            yield {"event": "done", "data": final_payload}
+        finally:
+            self._tracers.pop(tracer.trace_id, None)
+
+    def get_thread_state(self, thread_id: str) -> dict[str, Any]:
+        """查询指定 thread_id 在 SqliteSaver 中的当前状态与中断详情。"""
+        config = {"configurable": {"thread_id": thread_id}}
+        snapshot = self.app.get_state(config)
+        if not snapshot or not snapshot.values:
+            return {"found": False, "thread_id": thread_id, "state": None, "interrupted": False}
+
+        pending_interrupts: list[dict[str, Any]] = []
+        for task in snapshot.tasks or ():
+            for intr in getattr(task, "interrupts", ()) or ():
+                val = getattr(intr, "value", intr)
+                pending_interrupts.append(dict(val) if isinstance(val, dict) else {"value": val})
+
+        return {
+            "found": True,
+            "thread_id": thread_id,
+            "next": list(snapshot.next or ()),
+            "interrupted": bool(pending_interrupts),
+            "interrupts": pending_interrupts,
+            "state": dict(snapshot.values),
+        }
+
+    def list_approvals(
+        self,
+        *,
+        status: str | None = None,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        """列出审批存储中的审批单清单（供 M3 FastAPI 控制台直接调用）。"""
+        return self.approval_store.list_all(status=status, limit=limit)
