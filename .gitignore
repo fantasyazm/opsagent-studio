@@ -1,0 +1,36 @@
+# Python virtual environments & bytecode
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Testing & linting caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Secrets & local env
+.env
+.env.local
+.env.*.local
+
+# Runtime & generated artifacts
+data/runtime/
+data/traces/
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
