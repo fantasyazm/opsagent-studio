@@ -47,10 +47,12 @@ class OpsAgentRunner:
         mode: str | None = None,
         settings: Settings | None = None,
         tool_manager: MCPToolManager | None = None,
+        traces_dir: Path | None = None,
         persist_traces: bool = True,
     ) -> None:
         self.settings = settings or get_settings()
         self.mode = mode or self.settings.llm_mode
+        self.traces_dir = Path(traces_dir) if traces_dir is not None else self.settings.traces_dir
         self.persist_traces = persist_traces
 
         if db_path is not None:
@@ -82,6 +84,7 @@ class OpsAgentRunner:
             tool_manager=self.tool_manager,
             approval_store=self.approval_store,
             tracer_getter=self._tracers.get,
+            settings=self.settings,
         )
         self.app = self._compile_graph()
 
@@ -242,7 +245,9 @@ class OpsAgentRunner:
         """执行多智能体故障诊断；高危动作将通过 LangGraph interrupt() 持久化挂起。"""
         tid = thread_id or f"thr_{uuid.uuid4().hex[:12]}"
         eff_mode = mode or self.mode
-        tracer = TraceRecorder(settings=self.settings, persist=self.persist_traces)
+        tracer = TraceRecorder(
+            traces_dir=self.traces_dir, settings=self.settings, persist=self.persist_traces
+        )
         self._tracers[tracer.trace_id] = tracer
 
         init_state = self._build_initial_state(
@@ -342,7 +347,12 @@ class OpsAgentRunner:
             raise RuntimeError(f"线程 {thread_id} 当前不存在可恢复的中断检查点。")
 
         trace_id = str((snapshot.values or {}).get("trace_id") or f"tr_{uuid.uuid4().hex[:12]}")
-        tracer = TraceRecorder(trace_id=trace_id, settings=self.settings, persist=self.persist_traces)
+        tracer = TraceRecorder(
+            trace_id=trace_id,
+            traces_dir=self.traces_dir,
+            settings=self.settings,
+            persist=self.persist_traces,
+        )
         self._tracers[trace_id] = tracer
 
         try:
@@ -378,7 +388,9 @@ class OpsAgentRunner:
         """异步事件流生成器：按节点推进输出 node_start / tool_call / node_end / hitl_interrupt / done。"""
         tid = thread_id or f"thr_{uuid.uuid4().hex[:12]}"
         eff_mode = mode or self.mode
-        tracer = TraceRecorder(settings=self.settings, persist=self.persist_traces)
+        tracer = TraceRecorder(
+            traces_dir=self.traces_dir, settings=self.settings, persist=self.persist_traces
+        )
         self._tracers[tracer.trace_id] = tracer
 
         init_state = self._build_initial_state(
@@ -394,50 +406,69 @@ class OpsAgentRunner:
         emitted_tool_calls = 0
 
         try:
-            for chunk in self.app.stream(init_state, config=config, stream_mode="updates"):
-                for node_name, delta in chunk.items():
-                    if node_name == "__interrupt__":
-                        first = delta[0] if isinstance(delta, (list, tuple)) and delta else delta
-                        payload = getattr(first, "value", first)
-                        yield {
-                            "event": "hitl_interrupt",
-                            "data": dict(payload) if isinstance(payload, dict) else {"value": payload},
-                        }
-                        continue
+            with tracer.span(
+                "ops_agent_diagnose_stream",
+                "langgraph",
+                {"thread_id": tid, "mode": eff_mode},
+            ) as root_sp:
+                for chunk in self.app.stream(init_state, config=config, stream_mode="updates"):
+                    for node_name, delta in chunk.items():
+                        if node_name == "__interrupt__":
+                            first = delta[0] if isinstance(delta, (list, tuple)) and delta else delta
+                            payload = getattr(first, "value", first)
+                            root_sp.status = "interrupted"
+                            yield {
+                                "event": "hitl_interrupt",
+                                "data": dict(payload) if isinstance(payload, dict) else {"value": payload},
+                            }
+                            continue
 
-                    yield {
-                        "event": "node_start",
-                        "data": {"node": node_name, "thread_id": tid, "trace_id": tracer.trace_id},
-                    }
-                    if isinstance(delta, dict):
-                        new_tools = delta.get("tool_calls") or []
-                        if len(new_tools) > emitted_tool_calls:
-                            for tc in new_tools[emitted_tool_calls:]:
-                                yield {"event": "tool_call", "data": tc}
-                            emitted_tool_calls = len(new_tools)
                         yield {
-                            "event": "node_end",
-                            "data": {
-                                "node": node_name,
-                                "next_node": delta.get("next_node"),
-                                "step_count": delta.get("step_count"),
-                                "risk_level": delta.get("risk_level"),
-                                "circuit_broken": delta.get("circuit_broken", False),
-                            },
+                            "event": "node_start",
+                            "data": {"node": node_name, "thread_id": tid, "trace_id": tracer.trace_id},
                         }
-                    await asyncio.sleep(0)
+                        if isinstance(delta, dict):
+                            new_tools = delta.get("tool_calls") or []
+                            if len(new_tools) > emitted_tool_calls:
+                                for tc in new_tools[emitted_tool_calls:]:
+                                    yield {"event": "tool_call", "data": tc}
+                                emitted_tool_calls = len(new_tools)
+                            yield {
+                                "event": "node_end",
+                                "data": {
+                                    "node": node_name,
+                                    "next_node": delta.get("next_node"),
+                                    "step_count": delta.get("step_count"),
+                                    "risk_level": delta.get("risk_level"),
+                                    "circuit_broken": delta.get("circuit_broken", False),
+                                    "root_cause_category": delta.get("root_cause_category"),
+                                },
+                            }
+                        await asyncio.sleep(0)
 
-            snapshot = self.app.get_state(config)
-            values = dict(snapshot.values or {}) if snapshot else {}
-            # 检查是否存在挂起中断
-            pending_interrupts = []
-            if snapshot and snapshot.tasks:
-                for task in snapshot.tasks:
-                    if getattr(task, "interrupts", None):
-                        pending_interrupts.extend(task.interrupts)
-            if pending_interrupts:
-                values["__interrupt__"] = pending_interrupts
-            final_payload = self._format_graph_output(values, tid, tracer.trace_id)
+                snapshot = self.app.get_state(config)
+                values = dict(snapshot.values or {}) if snapshot else {}
+                pending_interrupts = []
+                if snapshot and snapshot.tasks:
+                    for task in snapshot.tasks:
+                        if getattr(task, "interrupts", None):
+                            pending_interrupts.extend(task.interrupts)
+                if pending_interrupts:
+                    values["__interrupt__"] = pending_interrupts
+                    root_sp.status = "interrupted"
+                final_payload = self._format_graph_output(values, tid, tracer.trace_id)
+                if final_payload.get("circuit_broken"):
+                    root_sp.status = "degraded"
+                    root_sp.attributes["circuit_break_reason"] = final_payload.get("circuit_break_reason")
+
+            yield {
+                "event": "trace",
+                "data": {
+                    "trace_id": tracer.trace_id,
+                    "span_count": len(tracer.spans),
+                    "spans": [s.model_dump() for s in tracer.spans],
+                },
+            }
             yield {"event": "done", "data": final_payload}
         finally:
             self._tracers.pop(tracer.trace_id, None)

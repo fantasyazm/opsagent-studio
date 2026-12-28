@@ -37,6 +37,9 @@ dev = [
     "ruff>=0.6.0",
 ]
 
+[project.scripts]
+opsagent = "opsagent.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

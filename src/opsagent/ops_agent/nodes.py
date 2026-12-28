@@ -9,13 +9,87 @@ import time
 from typing import Any
 
 from langgraph.types import interrupt
+from pydantic import BaseModel, Field
 
+from opsagent.config import Settings, get_settings
 from opsagent.core.schemas import AgentDiagnosisResult, AgentStepRecord, ApprovalRequest
 from opsagent.core.tracing import TraceRecorder
+from opsagent.llm.client import LLMClient
 from opsagent.mcp_servers.client_manager import MCPToolManager
 from opsagent.mcp_servers.probe_server import HIGH_RISK_ACTIONS
 from opsagent.ops_agent.approval_store import ApprovalStore
 from opsagent.ops_agent.state import OpsAgentState
+
+VALID_INCIDENT_CATEGORIES: tuple[str, ...] = (
+    "db_pool_exhaustion",
+    "redis_hotkey_breakdown",
+    "payment_timeout_cascade",
+    "worker_oom_killed",
+    "config_drift_502",
+    "kafka_consumer_rebalance",
+)
+
+
+class _LiveDiagnosisSchema(BaseModel):
+    """live 模式下多智能体根因综合推理 Pydantic 强校验 Schema。"""
+
+    root_cause_category: str = Field(..., min_length=1)
+    root_cause: str = Field(..., min_length=5)
+    severity: str = Field(default="P0")
+    remediation_plan: list[str] = Field(default_factory=list)
+
+
+def _extract_json_dict(raw: str) -> dict[str, Any]:
+    text = raw.strip()
+    if text.startswith("```"):
+        text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE)
+        text = re.sub(r"\s*```$", "", text).strip()
+    try:
+        parsed = json.loads(text)
+        if isinstance(parsed, dict):
+            return parsed
+    except json.JSONDecodeError:
+        pass
+    m = re.search(r"\{.*\}", text, flags=re.DOTALL)
+    if m:
+        parsed = json.loads(m.group(0))
+        if isinstance(parsed, dict):
+            return parsed
+    raise ValueError("未能从模型输出中提取 JSON 对象")
+
+
+def _summarize_tool_result(tool_name: str, result: dict[str, Any]) -> str:
+    """生成用于前端工具卡片与 SSE 推送的紧凑返回摘要。"""
+    if result.get("blocked"):
+        return f"[SQL_AST_BLOCKED] {result.get('error', '危险 SQL 已被物理阻断')}"
+    if not result.get("ok", False):
+        return f"调用异常: {result.get('error', 'unknown error')}"
+    if tool_name == "search_logs":
+        return (
+            f"命中 {result.get('total_matched', 0)} 条日志，"
+            f"错误码分布={result.get('error_code_counts') or {}}，"
+            f"P95={result.get('p95_latency_ms', 0)}ms"
+        )
+    if tool_name == "query_readonly_sql":
+        return f"只读 SQL 通过 AST 校验，返回 {result.get('row_count', 0)} 行"
+    if tool_name == "probe_service_status":
+        anomalies = result.get("anomalies") or []
+        return (
+            f"服务 {result.get('service', '')} 状态={result.get('health_status', 'UNKNOWN')}，"
+            f"检测到 {len(anomalies)} 项异常"
+        )
+    if tool_name == "query_runbook_rag":
+        return (
+            f"召回 {len(result.get('citations') or [])} 条引用，"
+            f"置信度={result.get('confidence', 0.0)}，拒答={result.get('refused', False)}"
+        )
+    if tool_name == "execute_remediation_action":
+        return (
+            f"审批单 {result.get('approval_id', '')} 状态={result.get('status', '')}，"
+            f"execution_count={result.get('execution_count', 0)}，"
+            f"idempotent_replay={result.get('idempotent_replay', False)}"
+        )
+    return json.dumps(result, ensure_ascii=False)[:180]
 
 KNOWN_SERVICES: tuple[str, ...] = (
     "api-gateway",
@@ -350,7 +424,7 @@ def detect_high_risk_action_request(
 
 
 class OpsAgentNodes:
-    """绑定 MCPToolManager 与 ApprovalStore 的 LangGraph 节点集合。"""
+    """绑定 MCPToolManager、ApprovalStore 与可选 LLMClient 的 LangGraph 节点集合。"""
 
     def __init__(
         self,
@@ -358,10 +432,14 @@ class OpsAgentNodes:
         tool_manager: MCPToolManager,
         approval_store: ApprovalStore,
         tracer_getter: Any,
+        settings: Settings | None = None,
+        llm_client: LLMClient | None = None,
     ) -> None:
         self.tool_manager = tool_manager
         self.approval_store = approval_store
         self.tracer_getter = tracer_getter
+        self.settings = settings or get_settings()
+        self.llm_client = llm_client or LLMClient(self.settings)
 
     def _get_tracer(self, state: OpsAgentState) -> TraceRecorder | None:
         if callable(self.tracer_getter):
@@ -396,6 +474,7 @@ class OpsAgentNodes:
             "blocked": blocked,
             "latency_ms": latency_ms,
             "error": result.get("error"),
+            "result_summary": _summarize_tool_result(tool_name, result),
         }
         delta_tokens = _estimate_tokens(json.dumps(arguments, ensure_ascii=False)) + min(
             1200, _estimate_tokens(json.dumps(result, ensure_ascii=False)[:1800])
@@ -930,6 +1009,8 @@ class OpsAgentNodes:
         best_category = max(scores.items(), key=lambda x: x[1])[0]
         meta = CATEGORY_META[best_category]
         resolved_service = svc or meta["service"]
+        severity = meta["severity"]
+        plan = list(meta["plan"])
 
         # 收集影响服务列表（目标服务 + 上游关键依赖）
         affected = [resolved_service]
@@ -948,8 +1029,77 @@ class OpsAgentNodes:
             evidence_bits.append(f"知识库依据={kb_findings['citations'][:2]}")
         evidence_suffix = f"（多源佐证：{' | '.join(evidence_bits)}）" if evidence_bits else ""
         root_cause = meta["root_cause"] + evidence_suffix
+        delta_tokens = 160
+        live_model_used: str | None = None
 
-        # 判定是否涉及高危修复动作（若需要则强制走 approval_gate 触发 interrupt()）
+        # live 模式：将多专家收集的结构化证据送入真实大模型完成最终根因推理与修复建议生成
+        if state.get("mode") == "live" and self.settings.effective_api_key():
+            tracer = self._get_tracer(state)
+            evidence_summary = {
+                "user_query": query,
+                "target_service": resolved_service,
+                "log_error_counts": err_counts,
+                "log_p95_latency_ms": log_findings.get("p95_latency_ms"),
+                "probe_health": probe.get("health_status"),
+                "probe_anomalies": (probe.get("anomalies") or [])[:4],
+                "peak_metrics": peak,
+                "slow_queries": slow_queries[:2],
+                "recent_deployments": deployments[:2],
+                "kb_answer": str(kb_findings.get("answer", ""))[:500],
+                "kb_citations": (kb_findings.get("citations") or [])[:3],
+            }
+            system_prompt = (
+                "你是 OpsAgent Studio 的多智能体运维根因分析专家。"
+                "请综合日志、服务探活指标、慢 SQL、发布漂移与知识库 SOP 多源证据，给出精准根因定位与修复建议。"
+                "root_cause_category 必须严格从以下 6 个枚举值中精确选择其一："
+                + ", ".join(VALID_INCIDENT_CATEGORIES)
+                + "。"
+                "只输出一个合法 JSON 对象："
+                '{"root_cause_category": "枚举值之一", "root_cause": "包含具体指标/错误码的中文根因总结", '
+                '"severity": "P0 或 P1", "remediation_plan": ["步骤1", "步骤2", "步骤3"]}。'
+            )
+            messages = [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": json.dumps(evidence_summary, ensure_ascii=False)},
+            ]
+            try:
+                if tracer is not None:
+                    with tracer.span("llm_synthesize_root_cause", "llm") as sp_llm:
+                        llm_resp = self.llm_client.chat_sync(
+                            messages,
+                            temperature=0.1,
+                            max_tokens=600,
+                            response_format={"type": "json_object"},
+                        )
+                        sp_llm.tokens_in = llm_resp.tokens_in
+                        sp_llm.tokens_out = llm_resp.tokens_out
+                        sp_llm.attributes["model"] = llm_resp.model
+                        if llm_resp.degraded:
+                            sp_llm.status = "degraded"
+                else:
+                    llm_resp = self.llm_client.chat_sync(
+                        messages,
+                        temperature=0.1,
+                        max_tokens=600,
+                        response_format={"type": "json_object"},
+                    )
+                delta_tokens = llm_resp.tokens_in + llm_resp.tokens_out
+                live_model_used = llm_resp.model
+                parsed_obj = _extract_json_dict(llm_resp.content)
+                validated = _LiveDiagnosisSchema.model_validate(parsed_obj)
+                if validated.root_cause_category in VALID_INCIDENT_CATEGORIES:
+                    best_category = validated.root_cause_category
+                    resolved_service = svc or CATEGORY_META[best_category]["service"]
+                root_cause = validated.root_cause.strip()
+                if validated.severity in ("P0", "P1", "P2"):
+                    severity = validated.severity
+                if validated.remediation_plan:
+                    plan = [str(p).strip() for p in validated.remediation_plan if str(p).strip()][:5]
+            except Exception:  # noqa: BLE001
+                # live 解析或网络异常时平滑回退到多源规则综合结论，保证排障与安全门控不断链
+                pass
+
+        # 判定是否涉及高危修复动作（硬安全门控：若需要则强制走 approval_gate 触发 interrupt()）
         proposed_action = detect_high_risk_action_request(query, resolved_service, metric_findings)
         risk_level = "HIGH" if (proposed_action and proposed_action["action"] in HIGH_RISK_ACTIONS) else "LOW"
 
@@ -960,6 +1110,7 @@ class OpsAgentNodes:
                 action="synthesize_root_cause",
                 summary=(
                     f"根因分类={best_category}，风险级别={risk_level}"
+                    + (f"，模型={live_model_used}" if live_model_used else "")
                     + (f"，待审批高危动作={proposed_action['action']}@{proposed_action['service']}" if proposed_action else "")
                 ),
                 latency_ms=round((time.perf_counter() - t0) * 1000.0, 2),
@@ -970,13 +1121,13 @@ class OpsAgentNodes:
             "target_service": resolved_service,
             "root_cause_category": best_category,
             "root_cause": root_cause,
-            "severity": meta["severity"],
+            "severity": severity,
             "affected_services": affected,
-            "remediation_plan": list(meta["plan"]),
+            "remediation_plan": plan,
             "proposed_action": proposed_action,
             "risk_level": risk_level,
             "completed_nodes": completed,
-            "token_used": int(state.get("token_used", 0)) + 160,
+            "token_used": int(state.get("token_used", 0)) + delta_tokens,
             "step_records": step_records,
         }
 

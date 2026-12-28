@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpsAgent Studio — 企业级运维多智能体与混合检索控制台</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部工程导航栏 -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="24" height="24" fill="none">
+            <rect x="2.5" y="2.5" width="23" height="23" rx="6" stroke="currentColor" stroke-width="2" />
+            <circle cx="9.5" cy="9.5" r="2.3" fill="currentColor" />
+            <circle cx="18.5" cy="9.5" r="2.3" fill="currentColor" opacity="0.7" />
+            <circle cx="14" cy="18.5" r="2.5" fill="currentColor" />
+            <path d="M11.3 10.6L13 16.5M16.7 10.6L15 16.5M11.8 9.5H16.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">OpsAgent Studio</div>
+          <div class="brand-sub">Hybrid RAG · MCP Guardrails · LangGraph HITL</div>
+        </div>
+      </div>
+
+      <nav class="main-nav" role="tablist" aria-label="主功能导航">
+        <button class="nav-tab active" data-tab="agent" role="tab" aria-selected="true">
+          <span class="tab-index">01</span> Multi-Agent 排障与 HITL
+        </button>
+        <button class="nav-tab" data-tab="rag" role="tab" aria-selected="false">
+          <span class="tab-index">02</span> 混合检索 RAG 溯源
+        </button>
+        <button class="nav-tab" data-tab="eval" role="tab" aria-selected="false">
+          <span class="tab-index">03</span> 评测总览与 Trace 瀑布图
+        </button>
+      </nav>
+
+      <div class="topbar-controls">
+        <div class="mode-switch" title="切换运行模式：replay 离线确定性演示 / live 真实大模型">
+          <button class="mode-btn active" id="btnModeReplay" data-mode="replay">REPLAY</button>
+          <button class="mode-btn" id="btnModeLive" data-mode="live">LIVE</button>
+        </div>
+        <div class="health-pill" id="healthPill" title="后端健康检查状态">
+          <span class="status-dot" id="healthDot"></span>
+          <span id="healthText">检测中...</span>
+        </div>
+        <button class="icon-btn" id="btnThemeToggle" title="切换深/浅色主题" aria-label="切换主题">
+          <span id="themeLabel">浅色</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 主内容区 -->
+    <main class="workspace">
+      <!-- ==================== TAB 1: Multi-Agent ==================== -->
+      <section class="tab-panel active" id="panel-agent" role="tabpanel">
+        <div class="preset-strip" id="agentPresets"></div>
+
+        <div class="agent-grid">
+          <!-- 左侧主执行区 -->
+          <div class="agent-main">
+            <div class="card composer-card">
+              <div class="card-header">
+                <div class="card-title">故障诊断与安全修复任务</div>
+                <div class="composer-meta">
+                  <label class="inline-field">
+                    <span>Max Steps</span>
+                    <input type="number" id="agentMaxSteps" value="8" min="2" max="16" />
+                  </label>
+                  <label class="inline-field">
+                    <span>Token Budget</span>
+                    <input type="number" id="agentTokenBudget" value="24000" min="1000" max="100000" step="1000" />
+                  </label>
+                </div>
+              </div>
+              <div class="composer-body">
+                <textarea
+                  id="agentQueryInput"
+                  rows="2"
+                  placeholder="输入生产告警现象、错误码、SQL 查询或修复请求，例如：api-gateway 刚发布后大量返回 502 与 ERR-1005，请排查并回滚..."
+                ></textarea>
+                <div class="composer-actions">
+                  <span class="hint-text" id="agentStreamStatus">就绪 · SSE 实时节点流</span>
+                  <button class="btn btn-primary" id="btnAgentRun">发起流式排障</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 实时 SSE 节点流步骤条 -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">LangGraph 状态机执行流</div>
+                <div class="badge-group" id="agentMetaBadges"></div>
+              </div>
+              <div class="pipeline-stepper" id="agentStepper">
+                <div class="step-node" data-node="supervisor"><span class="step-dot"></span><span class="step-label">Supervisor</span></div>
+                <div class="step-arrow">→</div>
+                <div class="step-node" data-node="log_analyst"><span class="step-dot"></span><span class="step-label">LogAnalyst</span></div>
+                <div class="step-arrow">→</div>
+                <div class="step-node" data-node="metric_diagnostician"><span class="step-dot"></span><span class="step-label">MetricDiag</span></div>
+                <div class="step-arrow">→</div>
+                <div class="step-node" data-node="runbook_retriever"><span class="step-dot"></span><span class="step-label">RunbookRAG</span></div>
+                <div class="step-arrow">→</div>
+                <div class="step-node" data-node="remediation_planner"><span class="step-dot"></span><span class="step-label">Planner</span></div>
+                <div class="step-arrow">→</div>
+                <div class="step-node" data-node="approval_gate"><span class="step-dot"></span><span class="step-label">ApprovalGate</span></div>
+                <div class="step-arrow">→</div>
+                <div class="step-node" data-node="finalize"><span class="step-dot"></span><span class="step-label">Finalize</span></div>
+              </div>
+            </div>
+
+            <!-- HITL 人工审批挂起确认卡片 -->
+            <div class="card hitl-card hidden" id="hitlCard">
+              <div class="card-header">
+                <div class="card-title hitl-title">
+                  <span class="badge badge-warn">HITL INTERRUPT</span>
+                  高危变更已挂起 · 等待人工审批确认
+                </div>
+                <span class="mono-tag" id="hitlApprovalId"></span>
+              </div>
+              <div class="hitl-grid" id="hitlDetails"></div>
+              <div class="hitl-form">
+                <input type="text" id="hitlOperator" value="ops-oncall" placeholder="审批人" />
+                <input type="text" id="hitlComment" placeholder="审批意见（可选，如：已核对监控确认回滚）" />
+                <button class="btn btn-success" id="btnHitlApprove">批准执行</button>
+                <button class="btn btn-danger" id="btnHitlReject">拒绝中止</button>
+                <button class="btn btn-ghost hidden" id="btnHitlReplay">二次批准（演示幂等防重）</button>
+              </div>
+              <div class="hitl-result hidden" id="hitlResultBox"></div>
+            </div>
+
+            <!-- MCP 工具调用卡片区 -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">MCP 工具调用与安全护栏审计</div>
+                <span class="muted-text" id="toolCallCount">0 次调用</span>
+              </div>
+              <div class="tool-list" id="agentToolList">
+                <div class="empty-state">发起排障后将在此实时展示 MCP 工具入参、耗时、返回摘要与 SQL AST 拦截标记。</div>
+              </div>
+            </div>
+
+            <!-- 最终诊断报告 -->
+            <div class="card hidden" id="agentReportCard">
+              <div class="card-header">
+                <div class="card-title">最终根因定位与处置建议</div>
+                <button class="btn btn-ghost btn-sm" id="btnJumpAgentTrace">查看 Trace 瀑布图 →</button>
+              </div>
+              <div id="agentReportBody"></div>
+            </div>
+          </div>
+
+          <!-- 右侧审批队列与会话信息 -->
+          <aside class="agent-side">
+            <div class="card side-card">
+              <div class="card-header">
+                <div class="card-title">本次运行上下文</div>
+              </div>
+              <div class="kv-list" id="agentContextKv">
+                <div class="kv-row"><span>Thread ID</span><code id="ctxThreadId">-</code></div>
+                <div class="kv-row"><span>Trace ID</span><code id="ctxTraceId">-</code></div>
+                <div class="kv-row"><span>运行模式</span><code id="ctxMode">replay</code></div>
+                <div class="kv-row"><span>推理步数</span><code id="ctxSteps">0</code></div>
+                <div class="kv-row"><span>Token 消耗</span><code id="ctxTokens">0</code></div>
+              </div>
+              <button class="btn btn-ghost btn-block hidden" id="btnSideJumpTrace">打开本次 Trace 瀑布图</button>
+            </div>
+
+            <div class="card side-card approvals-panel">
+              <div class="card-header">
+                <div class="card-title">HITL 审批历史队列</div>
+                <button class="btn btn-ghost btn-sm" id="btnRefreshApprovals">刷新</button>
+              </div>
+              <div class="filter-pills" id="approvalFilters">
+                <button class="pill active" data-status="">全部</button>
+                <button class="pill" data-status="PENDING">PENDING</button>
+                <button class="pill" data-status="EXECUTED">EXECUTED</button>
+                <button class="pill" data-status="REJECTED">REJECTED</button>
+              </div>
+              <div class="approval-list" id="approvalQueueList">
+                <div class="empty-state">暂无审批记录</div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: Hybrid RAG ==================== -->
+      <section class="tab-panel" id="panel-rag" role="tabpanel">
+        <div class="preset-strip" id="ragPresets"></div>
+
+        <div class="card composer-card">
+          <div class="card-header">
+            <div class="card-title">混合检索运维知识库问答（BM25 + Dense + RRF + Rerank）</div>
+            <div class="composer-meta">
+              <label class="inline-field">
+                <span>检索变体</span>
+                <select id="ragVariant">
+                  <option value="full" selected>Full System（完整链路+护栏）</option>
+                  <option value="hybrid_rrf">Hybrid RRF（无重排/无护栏）</option>
+                  <option value="naive_dense">Naive Dense（纯向量基线）</option>
+                </select>
+              </label>
+              <label class="checkbox-field" title="模拟重排模型超时，演示优雅降级回退 Hybrid RRF">
+                <input type="checkbox" id="ragSimTimeout" />
+                <span>模拟 Rerank 超时降级</span>
+              </label>
+              <button class="btn btn-ghost btn-sm" id="btnRagIngest">刷新索引</button>
+            </div>
+          </div>
+          <div class="composer-body">
+            <textarea
+              id="ragQuestionInput"
+              rows="2"
+              placeholder="输入运维手册参数、跨页错误码查表或故障复盘 SOP 问题..."
+            ></textarea>
+            <div class="composer-actions">
+              <span class="hint-text" id="ragStreamStatus">就绪 · 支持跨页表格合并、Citation 校验与低置信度拒答</span>
+              <button class="btn btn-primary" id="btnRagRun">发起流式问答</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- RAG 状态与元数据栏 -->
+        <div class="rag-telemetry hidden" id="ragTelemetry"></div>
+
+        <!-- 拒答门控警示卡 -->
+        <div class="card refusal-card hidden" id="ragRefusalCard">
+          <div class="card-header">
+            <div class="card-title refusal-title">
+              <span class="badge badge-danger">REFUSAL GATE TRIGGERED</span>
+              低置信度 / 超纲拒答门控已拦截
+            </div>
+          </div>
+          <div id="ragRefusalReason" class="refusal-body"></div>
+        </div>
+
+        <div class="rag-grid">
+          <!-- 回答正文区 -->
+          <div class="card rag-answer-card">
+            <div class="card-header">
+              <div class="card-title">结构化问答结果（点击高亮 Citation 可定位证据）</div>
+              <button class="btn btn-ghost btn-sm hidden" id="btnJumpRagTrace">查看 Trace 瀑布图 →</button>
+            </div>
+            <div class="answer-content" id="ragAnswerBody">
+              <div class="empty-state">选择上方一键演示场景或输入问题，系统将通过 SSE 依次推送意图路由、召回、重排、流式生成与 Citation 溯源证据。</div>
+            </div>
+          </div>
+
+          <!-- 溯源证据卡片区 -->
+          <div class="card rag-evidence-card">
+            <div class="card-header">
+              <div class="card-title">溯源证据卡片（多路打分拆解 &amp; Parent 上下文）</div>
+              <span class="muted-text" id="ragEvidenceCount">0 条证据</span>
+            </div>
+            <div class="evidence-list" id="ragEvidenceList">
+              <div class="empty-state">召回证据将在此按最终排名展示，支持展开完整跨页合并表格与父块上下文。</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: Eval & Trace ==================== -->
+      <section class="tab-panel" id="panel-eval" role="tabpanel">
+        <!-- REPLAY 离线确定性基准 -->
+        <div class="section-banner banner-replay">
+          <div>
+            <span class="badge badge-info">REPLAY 离线确定性基准</span>
+            <span class="banner-desc">全量 120 题 RAG 3 组消融 + 54 题 Multi-Agent 架构对比（零外部 API 波动，100% 可复现）</span>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="btnReloadEval">刷新评测与 Trace</button>
+        </div>
+        <div class="eval-grid" id="evalReplayGrid">
+          <div class="card"><div class="empty-state">正在加载 Replay 评测报告...</div></div>
+        </div>
+
+        <!-- LIVE 真实大模型实测独立区块 -->
+        <div class="section-banner banner-live">
+          <div>
+            <span class="badge badge-success">LIVE 真实大模型实测（DashScope）</span>
+            <span class="banner-desc">与 Replay 离线基准严格物理隔离，展示真实在线模型分层抽样实测指标、Token 与延迟</span>
+          </div>
+        </div>
+        <div class="eval-grid" id="evalLiveGrid">
+          <div class="card"><div class="empty-state">正在检测 Live 真实大模型评测报告...</div></div>
+        </div>
+
+        <!-- 全链路 Trace 瀑布图检视器 -->
+        <div class="card trace-viewer-card">
+          <div class="card-header">
+            <div class="card-title">全链路 Trace 瀑布图检视器（JSONL 可观测 Span）</div>
+            <div class="trace-toolbar">
+              <select id="traceSelect" aria-label="选择 Trace ID"></select>
+              <button class="btn btn-ghost btn-sm" id="btnRefreshTraces">刷新列表</button>
+            </div>
+          </div>
+          <div class="trace-summary-bar" id="traceSummaryBar"></div>
+          <div class="trace-grid">
+            <div class="trace-waterfall" id="traceWaterfall">
+              <div class="empty-state">暂无 Trace 数据，运行一次排障或 RAG 问答后将自动落盘。</div>
+            </div>
+            <div class="trace-inspector" id="traceInspector">
+              <div class="empty-state">点击左侧任意 Span 瀑布条查看详细属性、耗时与 Token 统计。</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

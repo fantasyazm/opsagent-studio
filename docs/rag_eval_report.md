@@ -37,3 +37,23 @@ python -X utf8 -m eval.run_rag_eval --mode replay
 ```
 
 > 说明：本报告全部数据由上述命令实时执行真实代码产出，未做任何人工篡改；详细 Bad Case 归因见 `reports/eval_rag_bad_cases.md`。
+
+---
+
+## 5. LIVE 真实大模型分层抽样实测（DashScope，独立于 Replay 离线基准）
+
+- **实测日期（UTC）**：`2026-12-28T11:12:16.180358+00:00`
+- **模式与模型**：`mode=live`，主模型 `qwen-plus`（备选 `qwen-turbo`）
+- **抽样规模**：按 4 类题型等比例分层抽样共 **`24` 题**（详见 `reports/eval_rag_live.json` 与 `reports/eval_rag_live.md`）
+- **真实 Token 消耗**：累计 `119283` Tokens（Prompt `109066` + Completion `10217`）
+
+| 实验组（LIVE 真实大模型） | Context Recall@5 | Faithfulness | Answer Relevancy | Citation Precision | Hallucination Rate ↓ | Refusal F1 | P50 延迟 | P95 延迟 | Tokens |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Baseline 1: Naive Dense** | 81.97% | 42.04% | 80.09% | 90.28% | 91.67% | 0.00% | 3366.01ms | 6816.48ms | 27001 |
+| **Baseline 2: Hybrid BM25+Dense+RRF** | 100.00% | 51.74% | 90.57% | 94.44% | 45.83% | 0.00% | 3412.69ms | 6171.36ms | 49867 |
+| **Full: Hybrid+Rerank+Rewrite+Guardrail** | 99.10% | 79.05% | 92.13% | 92.59% | 16.67% | 100.00% | 3402.61ms | 7999.47ms | 42415 |
+
+复现命令：
+```bash
+python -X utf8 -m eval.run_rag_eval --mode live --sample 24
+```

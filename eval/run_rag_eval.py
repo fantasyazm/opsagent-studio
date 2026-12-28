@@ -1,7 +1,8 @@
-"""120 题 RAG 3 组消融对比评测主入口。
+"""120 题 RAG 3 组消融对比评测主入口（支持 replay 全量与 live 真实大模型分层抽样）。
 
 用法：
     python -X utf8 -m eval.run_rag_eval --mode replay
+    python -X utf8 -m eval.run_rag_eval --mode live --sample 24
 """
 
 from __future__ import annotations
@@ -33,6 +34,13 @@ VARIANTS: list[tuple[RAGVariant, str]] = [
     ("full", "Full System: Hybrid+Rerank+Rewrite+Guardrail（完整企业级链路）"),
 ]
 
+CATEGORY_ORDER: tuple[str, ...] = (
+    "fact_param",
+    "crosspage_table",
+    "multihop_sop",
+    "unanswerable",
+)
+
 
 def load_dataset(path: Path) -> list[dict[str, Any]]:
     if not path.exists():
@@ -46,6 +54,34 @@ def load_dataset(path: Path) -> list[dict[str, Any]]:
     return items
 
 
+def stratified_sample(dataset: list[dict[str, Any]], sample_size: int | None) -> list[dict[str, Any]]:
+    """按 4 大题型确定性等步长分层抽样，确保样本结构均衡且可复现。"""
+    if sample_size is None or sample_size <= 0 or sample_size >= len(dataset):
+        return list(dataset)
+
+    buckets: dict[str, list[dict[str, Any]]] = {cat: [] for cat in CATEGORY_ORDER}
+    for item in dataset:
+        buckets.setdefault(str(item.get("category", "other")), []).append(item)
+
+    present_cats = [c for c in CATEGORY_ORDER if buckets.get(c)]
+    base_quota = sample_size // len(present_cats)
+    remainder = sample_size % len(present_cats)
+
+    selected: list[dict[str, Any]] = []
+    for idx, cat in enumerate(present_cats):
+        pool = buckets[cat]
+        quota = min(len(pool), base_quota + (1 if idx < remainder else 0))
+        if quota <= 0:
+            continue
+        if quota == len(pool):
+            selected.extend(pool)
+        else:
+            step = len(pool) / quota
+            for j in range(quota):
+                selected.append(pool[int(j * step)])
+    return selected
+
+
 def run_single_variant(
     variant: RAGVariant,
     label: str,
@@ -57,17 +93,73 @@ def run_single_variant(
         variant=variant,
         persist_traces=False,
     )
-    chunk_count = pipeline.build_index(force=True)
+    chunk_count = pipeline.build_index(force=False)
     chunk_lookup = {c.chunk_id: c.parent_content for c in pipeline.chunks}
     chunk_source_map = {c.chunk_id: c.source_file for c in pipeline.chunks}
 
     records: list[dict[str, Any]] = []
     bad_cases: list[dict[str, Any]] = []
+    models_used: set[str] = set()
+    total_tokens_in = 0
+    total_tokens_out = 0
+    api_errors = 0
 
     for item in dataset:
         t0 = time.perf_counter()
-        ans = pipeline.query(item["question"], top_k=5)
+        try:
+            ans = pipeline.query(item["question"], top_k=5, mode=settings.llm_mode)
+        except Exception as exc:  # noqa: BLE001
+            api_errors += 1
+            latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            records.append(
+                {
+                    "id": item["id"],
+                    "category": item["category"],
+                    "answerable": item["answerable"],
+                    "question": item["question"],
+                    "refused": False,
+                    "refusal_reason": None,
+                    "degraded": True,
+                    "confidence": 0.0,
+                    "citations": [],
+                    "context_recall_at_5": 0.0,
+                    "faithfulness": 0.0,
+                    "answer_relevancy": 0.0,
+                    "citation_precision": 0.0,
+                    "hallucinated": True,
+                    "latency_ms": latency_ms,
+                    "tokens_in": 0,
+                    "tokens_out": 0,
+                    "model": "error",
+                    "error": str(exc)[:200],
+                    "answer_preview": "",
+                }
+            )
+            bad_cases.append(
+                {
+                    "id": item["id"],
+                    "category": item["category"],
+                    "bad_type": "api_error",
+                    "question": item["question"],
+                    "context_recall_at_5": 0.0,
+                    "answer_relevancy": 0.0,
+                    "faithfulness": 0.0,
+                    "refused": False,
+                    "refusal_reason": None,
+                    "answer_preview": str(exc)[:160],
+                }
+            )
+            continue
+
         latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        usage = dict(pipeline.last_usage or {})
+        tok_in = int(usage.get("tokens_in", 0))
+        tok_out = int(usage.get("tokens_out", 0))
+        used_model = str(usage.get("model", "deterministic-replay"))
+        if used_model not in ("deterministic-replay", "refusal-gate", ""):
+            models_used.add(used_model)
+        total_tokens_in += tok_in
+        total_tokens_out += tok_out
 
         recall5 = compute_context_recall_at_k(item, ans, k=5)
         faith = compute_faithfulness(item, ans, chunk_lookup)
@@ -91,11 +183,13 @@ def run_single_variant(
             "citation_precision": cit_prec,
             "hallucinated": halluc,
             "latency_ms": latency_ms,
+            "tokens_in": tok_in,
+            "tokens_out": tok_out,
+            "model": used_model,
             "answer_preview": ans.answer[:180],
         }
         records.append(rec)
 
-        # 归类 Bad Cases
         bad_type: str | None = None
         if not item["answerable"] and not ans.refused:
             bad_type = "missed_refusal_hallucination"
@@ -125,6 +219,12 @@ def run_single_variant(
             )
 
     summary = aggregate_metrics(records)
+    summary["tokens_in"] = total_tokens_in
+    summary["tokens_out"] = total_tokens_out
+    summary["total_tokens"] = total_tokens_in + total_tokens_out
+    summary["api_errors"] = api_errors
+    summary["models_used"] = sorted(models_used)
+
     return {
         "variant": variant,
         "label": label,
@@ -147,19 +247,38 @@ def render_markdown_report(payload: dict[str, Any]) -> str:
     b2 = results["hybrid_rrf"]["summary"]
     full = results["full"]["summary"]
 
+    cat_counts = {
+        cat: full["by_category"].get(cat, {}).get("count", 0)
+        for cat in CATEGORY_ORDER
+    }
+    mode_desc = (
+        "离线确定性 Replay，零外部 API 依赖"
+        if meta["mode"] == "replay"
+        else f"真实大模型 API（DashScope OpenAI 兼容接口，模型 `{meta.get('model', 'qwen-plus')}`）"
+    )
+
     lines: list[str] = [
-        f"# OpsAgent Studio RAG 120 题消融评测报告（`mode={meta['mode']}`）",
+        f"# OpsAgent Studio RAG {meta['total_questions']} 题消融评测报告（`mode={meta['mode']}`）",
         "",
         f"- **评测时间（UTC）**：`{meta['timestamp_utc']}`",
-        f"- **运行模式**：`{meta['mode']}`（{'离线确定性 Replay，零外部 API 依赖' if meta['mode'] == 'replay' else '真实大模型 API'}）",
+        f"- **运行模式**：`{meta['mode']}`（{mode_desc}）",
         f"- **Python / 平台**：`Python {meta['python_version']}` / `{meta['platform']}`",
-        f"- **评测集**：`data/datasets/rag_golden_120.jsonl`（共 `{meta['total_questions']}` 题：事实参数 35 / 跨页表格 30 / 多跳 SOP 30 / 不可回答拒答 25）",
-        "",
-        "## 1. 三组消融总指标对比",
-        "",
-        "| 实验组 | 分块数 | Context Recall@5 | Faithfulness | Answer Relevancy | Citation Precision | Hallucination Rate ↓ | Refusal Acc | Refusal F1 | P50 延迟 | P95 延迟 |",
-        "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        f"- **评测集**：`data/datasets/rag_golden_120.jsonl`（{'分层抽样' if meta.get('sampled') else '全量'}共 `{meta['total_questions']}` 题：事实参数 {cat_counts['fact_param']} / 跨页表格 {cat_counts['crosspage_table']} / 多跳 SOP {cat_counts['multihop_sop']} / 不可回答拒答 {cat_counts['unanswerable']}）",
     ]
+    if meta["mode"] == "live":
+        lines.append(
+            f"- **模型与 Token 实测**：主模型 `{meta.get('model')}`（备选 `{meta.get('fallback_model')}`），累计消耗 `{meta.get('total_tokens', 0)}` Tokens（输入 `{meta.get('tokens_in', 0)}` / 输出 `{meta.get('tokens_out', 0)}`）"
+        )
+
+    lines.extend(
+        [
+            "",
+            "## 1. 三组消融总指标对比",
+            "",
+            "| 实验组 | 分块数 | Context Recall@5 | Faithfulness | Answer Relevancy | Citation Precision | Hallucination Rate ↓ | Refusal Acc | Refusal F1 | P50 延迟 | P95 延迟 |",
+            "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ]
+    )
 
     for key, short_name in (
         ("naive_dense", "Baseline 1: Naive Dense"),
@@ -203,7 +322,9 @@ def render_markdown_report(payload: dict[str, Any]) -> str:
         "multihop_sop": "多跳排障与 SOP (multihop_sop)",
         "unanswerable": "不可回答拒答 (unanswerable)",
     }
-    for cat in ("fact_param", "crosspage_table", "multihop_sop", "unanswerable"):
+    for cat in CATEGORY_ORDER:
+        if cat not in full["by_category"]:
+            continue
         c1 = b1["by_category"][cat]
         c2 = b2["by_category"][cat]
         cf = full["by_category"][cat]
@@ -214,6 +335,7 @@ def render_markdown_report(payload: dict[str, Any]) -> str:
             f"**{_pct(cf['answer_relevancy'])}** | {_pct(cf['hallucination_rate'])} |"
         )
 
+    cmd_suffix = f" --sample {meta['total_questions']}" if meta.get("sampled") else ""
     lines.extend(
         [
             "",
@@ -221,14 +343,75 @@ def render_markdown_report(payload: dict[str, Any]) -> str:
             "",
             "```bash",
             "python -X utf8 -m opsagent.sandbox_seed",
-            "python -X utf8 -m eval.run_rag_eval --mode replay",
+            f"python -X utf8 -m eval.run_rag_eval --mode {meta['mode']}{cmd_suffix}",
             "```",
             "",
-            "> 说明：本报告全部数据由上述命令实时执行真实代码产出，未做任何人工篡改；详细 Bad Case 归因见 `reports/eval_rag_bad_cases.md`。",
+            f"> 说明：本报告全部数据由上述命令实时执行真实代码产出，未做任何人工篡改；原始 JSON 见 `reports/eval_rag_{meta['mode']}.json`。",
             "",
         ]
     )
     return "\n".join(lines)
+
+
+def render_live_doc_section(live_payload: dict[str, Any]) -> str:
+    """渲染拼接到 docs/rag_eval_report.md 末尾的独立 LIVE 章节（与 Replay 严格区隔）。"""
+    meta = live_payload["meta"]
+    v = live_payload["variants"]
+    lines: list[str] = [
+        "---",
+        "",
+        "## 5. LIVE 真实大模型分层抽样实测（DashScope，独立于 Replay 离线基准）",
+        "",
+        f"- **实测日期（UTC）**：`{meta['timestamp_utc']}`",
+        f"- **模式与模型**：`mode=live`，主模型 `{meta.get('model')}`（备选 `{meta.get('fallback_model')}`）",
+        f"- **抽样规模**：按 4 类题型等比例分层抽样共 **`{meta['total_questions']}` 题**（详见 `reports/eval_rag_live.json` 与 `reports/eval_rag_live.md`）",
+        f"- **真实 Token 消耗**：累计 `{meta.get('total_tokens', 0)}` Tokens（Prompt `{meta.get('tokens_in', 0)}` + Completion `{meta.get('tokens_out', 0)}`）",
+        "",
+        "| 实验组（LIVE 真实大模型） | Context Recall@5 | Faithfulness | Answer Relevancy | Citation Precision | Hallucination Rate ↓ | Refusal F1 | P50 延迟 | P95 延迟 | Tokens |",
+        "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for key, short_name in (
+        ("naive_dense", "Baseline 1: Naive Dense"),
+        ("hybrid_rrf", "Baseline 2: Hybrid BM25+Dense+RRF"),
+        ("full", "Full: Hybrid+Rerank+Rewrite+Guardrail"),
+    ):
+        if key not in v:
+            continue
+        s = v[key]["summary"]
+        lines.append(
+            f"| **{short_name}** | {_pct(s['context_recall_at_5'])} | {_pct(s['faithfulness'])} | "
+            f"{_pct(s['answer_relevancy'])} | {_pct(s['citation_precision'])} | {_pct(s['hallucination_rate'])} | "
+            f"{_pct(s['refusal_f1'])} | {s['latency_p50_ms']:.2f}ms | {s['latency_p95_ms']:.2f}ms | "
+            f"{s.get('total_tokens', 0)} |"
+        )
+    lines.extend(
+        [
+            "",
+            "复现命令：",
+            "```bash",
+            f"python -X utf8 -m eval.run_rag_eval --mode live --sample {meta['total_questions']}",
+            "```",
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def sync_doc_report(settings: Settings) -> None:
+    """将 replay 主报告与可选 live 独立实测章节合并写入 docs/rag_eval_report.md。"""
+    replay_md_path = settings.reports_dir / "eval_rag_replay.md"
+    live_json_path = settings.reports_dir / "eval_rag_live.json"
+    doc_path = settings.docs_dir / "rag_eval_report.md"
+
+    parts: list[str] = []
+    if replay_md_path.exists():
+        parts.append(replay_md_path.read_text(encoding="utf-8").strip())
+    if live_json_path.exists():
+        live_payload = json.loads(live_json_path.read_text(encoding="utf-8"))
+        parts.append(render_live_doc_section(live_payload).strip())
+    if parts:
+        settings.docs_dir.mkdir(parents=True, exist_ok=True)
+        doc_path.write_text("\n\n".join(parts) + "\n", encoding="utf-8")
 
 
 def render_bad_cases_md(payload: dict[str, Any]) -> str:
@@ -237,6 +420,7 @@ def render_bad_cases_md(payload: dict[str, Any]) -> str:
         f"# OpsAgent Studio RAG Bad Case 分析清单（`mode={meta['mode']}`）",
         "",
         f"- **评测时间（UTC）**：`{meta['timestamp_utc']}`",
+        f"- **样本数**：`{meta['total_questions']}`",
         "",
     ]
     for key in ("full", "hybrid_rrf", "naive_dense"):
@@ -268,26 +452,43 @@ def render_bad_cases_md(payload: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def run_eval(mode: str = "replay") -> dict[str, Any]:
+def run_eval(mode: str = "replay", sample: int | None = None) -> dict[str, Any]:
     settings = Settings(LLM_MODE=mode)
-    # 若沙盒尚未初始化则自动幂等生成
+    if mode == "live" and not settings.effective_api_key():
+        raise RuntimeError("未检测到 DASHSCOPE_API_KEY 或 OPENAI_API_KEY，无法运行 live 评测。")
     if not (settings.runbooks_pdf_dir / "01_microservice_error_codes.pdf").exists():
         seed_all(settings)
 
     dataset_path = settings.datasets_dir / "rag_golden_120.jsonl"
-    dataset = load_dataset(dataset_path)
+    full_dataset = load_dataset(dataset_path)
+    dataset = stratified_sample(full_dataset, sample)
 
     variant_results: dict[str, Any] = {}
+    all_models: set[str] = set()
+    sum_tokens_in = 0
+    sum_tokens_out = 0
     for var_key, var_label in VARIANTS:
-        variant_results[var_key] = run_single_variant(var_key, var_label, dataset, settings)
+        res = run_single_variant(var_key, var_label, dataset, settings)
+        variant_results[var_key] = res
+        all_models.update(res["summary"].get("models_used") or [])
+        sum_tokens_in += int(res["summary"].get("tokens_in", 0))
+        sum_tokens_out += int(res["summary"].get("tokens_out", 0))
 
     payload: dict[str, Any] = {
         "meta": {
             "mode": mode,
+            "model": (sorted(all_models)[0] if all_models else settings.llm_model) if mode == "live" else "deterministic-replay",
+            "fallback_model": settings.llm_fallback_model if mode == "live" else None,
+            "models_used": sorted(all_models),
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),
             "python_version": platform.python_version(),
             "platform": platform.system(),
             "total_questions": len(dataset),
+            "full_dataset_size": len(full_dataset),
+            "sampled": len(dataset) < len(full_dataset),
+            "tokens_in": sum_tokens_in,
+            "tokens_out": sum_tokens_out,
+            "total_tokens": sum_tokens_in + sum_tokens_out,
         },
         "variants": variant_results,
     }
@@ -297,25 +498,33 @@ def run_eval(mode: str = "replay") -> dict[str, Any]:
 
     json_path = settings.reports_dir / f"eval_rag_{mode}.json"
     md_path = settings.reports_dir / f"eval_rag_{mode}.md"
-    bad_path = settings.reports_dir / "eval_rag_bad_cases.md"
-    doc_path = settings.docs_dir / "rag_eval_report.md"
+    bad_path = (
+        settings.reports_dir / "eval_rag_bad_cases.md"
+        if mode == "replay"
+        else settings.reports_dir / f"eval_rag_{mode}_bad_cases.md"
+    )
 
     json_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     md_content = render_markdown_report(payload)
     md_path.write_text(md_content, encoding="utf-8")
     bad_path.write_text(render_bad_cases_md(payload), encoding="utf-8")
-    doc_path.write_text(md_content, encoding="utf-8")
+    sync_doc_report(settings)
 
     return payload
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run 120-question RAG ablation evaluation.")
+    parser = argparse.ArgumentParser(description="Run RAG ablation evaluation (replay or live).")
     parser.add_argument("--mode", choices=["replay", "live"], default="replay")
+    parser.add_argument("--sample", type=int, default=None, help="分层抽样题数（留空则运行全量 120 题）")
     args = parser.parse_args()
 
-    payload = run_eval(mode=args.mode)
-    print(f"=== OpsAgent Studio RAG 120 题消融评测完成 (mode={args.mode}) ===")
+    payload = run_eval(mode=args.mode, sample=args.sample)
+    meta = payload["meta"]
+    print(
+        f"=== OpsAgent Studio RAG {meta['total_questions']} 题消融评测完成 "
+        f"(mode={meta['mode']}, model={meta['model']}, total_tokens={meta['total_tokens']}) ==="
+    )
     for key in ("naive_dense", "hybrid_rrf", "full"):
         s = payload["variants"][key]["summary"]
         print(

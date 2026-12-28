@@ -4,8 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
+import time
 from pathlib import Path
 from typing import Any, AsyncIterator, Literal
+
+from pydantic import BaseModel, Field
 
 from opsagent.config import Settings, get_settings
 from opsagent.core.schemas import DocumentChunk, RAGAnswer, RetrievedChunk
@@ -25,6 +29,34 @@ from opsagent.rag_engine.retriever import HybridRetriever
 RAGVariant = Literal["naive_dense", "hybrid_rrf", "full"]
 
 
+class _LiveRAGDraftSchema(BaseModel):
+    """live 模式大模型 RAG 结构化输出强校验 Schema。"""
+
+    answer: str = Field(..., min_length=1)
+    citations: list[str] = Field(default_factory=list)
+    confidence: float = Field(default=0.75, ge=0.0, le=1.0)
+
+
+def _extract_json_object(raw: str) -> dict[str, Any]:
+    """从大模型文本中稳健提取 JSON 对象（兼容 ```json 包裹或前后说明文字）。"""
+    text = raw.strip()
+    if text.startswith("```"):
+        text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE)
+        text = re.sub(r"\s*```$", "", text).strip()
+    try:
+        obj = json.loads(text)
+        if isinstance(obj, dict):
+            return obj
+    except json.JSONDecodeError:
+        pass
+    m = re.search(r"\{.*\}", text, flags=re.DOTALL)
+    if m:
+        obj = json.loads(m.group(0))
+        if isinstance(obj, dict):
+            return obj
+    raise ValueError("未能从模型输出中解析合法 JSON 对象")
+
+
 class RAGPipeline:
     """企业级混合检索 RAG 编排器，同时支持同步调用与 FastAPI SSE 流式输出。"""
 
@@ -35,6 +67,7 @@ class RAGPipeline:
         variant: RAGVariant = "full",
         sandbox_dir: Path | None = None,
         cache_path: Path | None = None,
+        traces_dir: Path | None = None,
         persist_traces: bool = True,
         retriever: HybridRetriever | None = None,
         llm_client: LLMClient | None = None,
@@ -46,12 +79,14 @@ class RAGPipeline:
         self.cache_path = cache_path or (
             self.settings.runtime_dir / f"rag_index_cache_{variant}.json"
         )
+        self.traces_dir = traces_dir or self.settings.traces_dir
         self.persist_traces = persist_traces
         self.llm_client = llm_client or LLMClient(self.settings)
         self.replay_engine = replay_engine or DeterministicReplayEngine()
 
         self.chunks: list[DocumentChunk] = []
         self.retriever: HybridRetriever | None = retriever
+        self.last_usage: dict[str, Any] = {}
         if retriever is not None:
             self.chunks = list(retriever.chunks)
 
@@ -100,29 +135,29 @@ class RAGPipeline:
                 "rerank_score": r.rerank_score,
                 "rank": r.rank,
                 "excerpt": r.chunk.content[:680],
+                "parent_content": r.chunk.parent_content[:2200],
             }
             for r in retrieved
         ]
 
-    async def _generate_live_draft(
+    def _build_live_messages(
         self,
         question: str,
         retrieved: list[RetrievedChunk],
         history: list[dict[str, str]] | None,
         *,
         use_parent_context: bool = True,
-    ) -> dict[str, Any]:
-        """在 live 模式下调用 OpenAI/DashScope 兼容接口生成严格 JSON 结构的带引用回答。"""
+    ) -> list[dict[str, str]]:
         context_blocks: list[str] = []
         used_chars = 0
         for r in retrieved[:4]:
             body = r.chunk.parent_content if use_parent_context else r.chunk.content
             block = (
                 f"[{r.chunk.chunk_id}] 来源={r.chunk.source_file} "
-                f"页码={r.chunk.page_start}-{r.chunk.page_end} 章节={r.chunk.section}\n{body}\n"
+                f"页码=P{r.chunk.page_start}-P{r.chunk.page_end} 章节={r.chunk.section}\n{body}\n"
             )
             if used_chars + len(block) > self.settings.max_context_chars:
-                block = block[: max(200, self.settings.max_context_chars - used_chars)]
+                block = block[: max(240, self.settings.max_context_chars - used_chars)]
             context_blocks.append(block)
             used_chars += len(block)
             if used_chars >= self.settings.max_context_chars:
@@ -133,8 +168,10 @@ class RAGPipeline:
 
         system_prompt = (
             "你是 OpsAgent Studio 的企业级运维知识库问答助手。"
-            "严格基于给定证据回答问题，严禁编造文档中不存在的数字、错误码或参数。"
-            "必须仅输出 JSON 对象，包含字段：answer (string), citations (string[]，仅填写引用到的 chunk_id), confidence (0到1之间的浮点数)。"
+            "请严格基于给定检索证据用简体中文回答，原样保留证据中的错误码、参数名、数值阈值与标准处置动作，严禁编造证据中不存在的事实。"
+            "在 answer 文本中用 [chunk_id] 标明引用出处（例如 [err_01]）。"
+            "只输出一个合法 JSON 对象，字段必须严格为："
+            '{"answer": "基于证据的简洁准确回答（含 [chunk_id]）", "citations": ["实际引用的chunk_id"], "confidence": 0.9}。'
         )
         user_prompt = (
             (f"历史对话:\n{hist_text}\n\n" if hist_text else "")
@@ -142,36 +179,88 @@ class RAGPipeline:
             + "检索证据:\n"
             + "\n---\n".join(context_blocks)
         )
-        resp = await self.llm_client.chat(
-            [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-            temperature=0.1,
-            max_tokens=700,
-        )
+        return [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ]
+
+    def _parse_live_response(
+        self,
+        resp: Any,
+        retrieved: list[RetrievedChunk],
+    ) -> dict[str, Any]:
         raw = resp.content.strip()
-        # 兼容模型可能包裹 ```json ... ```
-        if raw.startswith("```"):
-            raw = raw.strip("`").lstrip("json").strip()
         try:
-            parsed = json.loads(raw)
+            obj = _extract_json_object(raw)
+            validated = _LiveRAGDraftSchema.model_validate(obj)
+            cits = [str(c).strip() for c in validated.citations if str(c).strip()]
+            if not cits and retrieved:
+                cits = [retrieved[0].chunk.chunk_id]
             return {
-                "answer": str(parsed.get("answer", "")).strip(),
-                "citations": [str(c) for c in parsed.get("citations", [])],
-                "confidence": float(parsed.get("confidence", 0.7)),
-                "tokens_in": resp.tokens_in,
-                "tokens_out": resp.tokens_out,
+                "answer": validated.answer.strip(),
+                "citations": cits,
+                "confidence": float(validated.confidence),
+                "tokens_in": int(resp.tokens_in),
+                "tokens_out": int(resp.tokens_out),
+                "model": resp.model,
+                "llm_degraded": bool(resp.degraded),
+                "llm_degrade_reason": resp.degrade_reason,
             }
         except Exception:  # noqa: BLE001
-            # 解析失败时回退到第一个真实引用，不抛出未捕获异常
             return {
                 "answer": raw,
                 "citations": [retrieved[0].chunk.chunk_id] if retrieved else [],
-                "confidence": 0.6,
-                "tokens_in": resp.tokens_in,
-                "tokens_out": resp.tokens_out,
+                "confidence": 0.65,
+                "tokens_in": int(resp.tokens_in),
+                "tokens_out": int(resp.tokens_out),
+                "model": resp.model,
+                "llm_degraded": bool(resp.degraded),
+                "llm_degrade_reason": resp.degrade_reason,
             }
+
+    async def _generate_live_draft(
+        self,
+        question: str,
+        retrieved: list[RetrievedChunk],
+        history: list[dict[str, str]] | None,
+        *,
+        use_parent_context: bool = True,
+    ) -> dict[str, Any]:
+        """在 live 模式下异步调用 OpenAI/DashScope 兼容接口生成严格 JSON 结构的带引用回答。"""
+        messages = self._build_live_messages(
+            question, retrieved, history, use_parent_context=use_parent_context
+        )
+        resp = await self.llm_client.chat(
+            messages,
+            temperature=0.1,
+            max_tokens=700,
+            response_format={"type": "json_object"},
+        )
+        return self._parse_live_response(resp, retrieved)
+
+    def _generate_live_draft_sync(
+        self,
+        question: str,
+        retrieved: list[RetrievedChunk],
+        history: list[dict[str, str]] | None,
+        *,
+        use_parent_context: bool = True,
+    ) -> dict[str, Any]:
+        """在 live 模式下同步调用 OpenAI/DashScope 兼容接口（避免嵌套事件循环）。"""
+        messages = self._build_live_messages(
+            question, retrieved, history, use_parent_context=use_parent_context
+        )
+        resp = self.llm_client.chat_sync(
+            messages,
+            temperature=0.1,
+            max_tokens=700,
+            response_format={"type": "json_object"},
+        )
+        return self._parse_live_response(resp, retrieved)
+
+    def _should_use_live(self, mode: str | None) -> bool:
+        eff_mode = mode or self.settings.llm_mode
+        return eff_mode == "live" and bool(self.settings.effective_api_key())
 
     def query(
         self,
@@ -179,17 +268,26 @@ class RAGPipeline:
         *,
         history: list[dict[str, str]] | None = None,
         top_k: int = 5,
+        mode: str | None = None,
         simulate_rerank_timeout: bool = False,
         simulate_rerank_error: bool = False,
         override_draft: dict[str, Any] | None = None,
     ) -> RAGAnswer:
         """同步执行完整 RAG 链路（兼容 3 组消融变体：naive_dense / hybrid_rrf / full）。"""
         retriever = self.ensure_ready()
-        tracer = TraceRecorder(settings=self.settings, persist=self.persist_traces)
+        tracer = TraceRecorder(
+            traces_dir=self.traces_dir, settings=self.settings, persist=self.persist_traces
+        )
         use_guardrails = self.variant == "full"
         use_parent = self.variant != "naive_dense"
+        eff_mode = mode or self.settings.llm_mode
+        use_live = self._should_use_live(eff_mode)
 
-        with tracer.span("rag_query", "rag_pipeline", {"variant": self.variant, "query": question[:120]}):
+        with tracer.span(
+            "rag_query",
+            "rag_pipeline",
+            {"variant": self.variant, "mode": "live" if use_live else "replay", "query": question[:120]},
+        ):
             # Step 1: 意图识别与 Query 改写（仅 Full 模式启用改写与多轮滑窗压缩）
             with tracer.span("intent_and_rewrite", "guardrails") as sp_intent:
                 intent = classify_intent(question) if use_guardrails else "runbook_lookup"
@@ -239,6 +337,12 @@ class RAGPipeline:
                     sp_ref.attributes["refused"] = refused
                     if refused:
                         sp_ref.attributes["refusal_reason"] = refusal_reason
+                        self.last_usage = {
+                            "tokens_in": 0,
+                            "tokens_out": 0,
+                            "model": "refusal-gate",
+                            "llm_degraded": False,
+                        }
                         return RAGAnswer(
                             answer=f"抱歉，当前运维知识库中未检索到足够依据回答该问题（{refusal_reason}）。请补充相关运维手册或确认问题范围后再试。",
                             citations=[],
@@ -250,7 +354,7 @@ class RAGPipeline:
                             degraded=degraded,
                             degrade_reason=degrade_reason,
                             trace_id=tracer.trace_id,
-                            mode=self.settings.llm_mode,
+                            mode="live" if use_live else "replay",
                             evidence=self._build_evidence_payload(retrieved[:3]),
                         )
 
@@ -258,26 +362,17 @@ class RAGPipeline:
             with tracer.span("generate_answer", "llm") as sp_gen:
                 if override_draft is not None:
                     draft = dict(override_draft)
-                elif self.settings.is_live_ready():
-                    try:
-                        loop = asyncio.get_running_loop()
-                    except RuntimeError:
-                        loop = None
-                    if loop is None:
-                        draft = asyncio.run(
-                            self._generate_live_draft(
-                                question,
-                                retrieved,
-                                history,
-                                use_parent_context=use_parent,
-                            )
-                        )
-                    else:
-                        draft = self.replay_engine.generate_rag_draft(
-                            question,
-                            retrieved,
-                            use_parent_context=use_parent,
-                        )
+                elif use_live:
+                    draft = self._generate_live_draft_sync(
+                        question,
+                        retrieved,
+                        history,
+                        use_parent_context=use_parent,
+                    )
+                    sp_gen.attributes["model"] = draft.get("model", self.settings.llm_model)
+                    if draft.get("llm_degraded"):
+                        sp_gen.status = "degraded"
+                        sp_gen.attributes["llm_degrade_reason"] = draft.get("llm_degrade_reason")
                 else:
                     draft = self.replay_engine.generate_rag_draft(
                         question,
@@ -286,6 +381,12 @@ class RAGPipeline:
                     )
                 sp_gen.tokens_in = int(draft.get("tokens_in", 0))
                 sp_gen.tokens_out = int(draft.get("tokens_out", 0))
+                self.last_usage = {
+                    "tokens_in": sp_gen.tokens_in,
+                    "tokens_out": sp_gen.tokens_out,
+                    "model": str(draft.get("model", "deterministic-replay" if not use_live else self.settings.llm_model)),
+                    "llm_degraded": bool(draft.get("llm_degraded", False)),
+                }
 
             # Step 5: Citation 溯源核验与纠错（仅 Full 模式强制核验修复）
             raw_citations = [str(c) for c in draft.get("citations", [])]
@@ -313,9 +414,30 @@ class RAGPipeline:
                 degraded=degraded,
                 degrade_reason=degrade_reason,
                 trace_id=tracer.trace_id,
-                mode=self.settings.llm_mode,
+                mode="live" if use_live else "replay",
                 evidence=self._build_evidence_payload(retrieved),
             )
+
+    async def aquery(
+        self,
+        question: str,
+        *,
+        history: list[dict[str, str]] | None = None,
+        top_k: int = 5,
+        mode: str | None = None,
+        simulate_rerank_timeout: bool = False,
+        simulate_rerank_error: bool = False,
+    ) -> RAGAnswer:
+        """异步执行完整 RAG 链路（专供 FastAPI 异步路由使用，不阻塞事件循环）。"""
+        return await asyncio.to_thread(
+            self.query,
+            question,
+            history=history,
+            top_k=top_k,
+            mode=mode,
+            simulate_rerank_timeout=simulate_rerank_timeout,
+            simulate_rerank_error=simulate_rerank_error,
+        )
 
     async def stream_query(
         self,
@@ -323,119 +445,189 @@ class RAGPipeline:
         *,
         history: list[dict[str, str]] | None = None,
         top_k: int = 5,
+        mode: str | None = None,
         simulate_rerank_timeout: bool = False,
     ) -> AsyncIterator[dict[str, Any]]:
-        """异步 SSE 事件生成器，供 M3 FastAPI `/api/v1/rag/query/stream` 直接接入。"""
+        """异步 SSE 事件生成器，供 M3 FastAPI `/api/v1/rag/query/stream` 直接接入并落盘 Trace。"""
         retriever = self.ensure_ready()
-        tracer = TraceRecorder(settings=self.settings, persist=self.persist_traces)
+        tracer = TraceRecorder(
+            traces_dir=self.traces_dir, settings=self.settings, persist=self.persist_traces
+        )
         use_guardrails = self.variant == "full"
         use_parent = self.variant != "naive_dense"
+        eff_mode = mode or self.settings.llm_mode
+        use_live = self._should_use_live(eff_mode)
+        t_start = time.perf_counter()
 
-        intent = classify_intent(question) if use_guardrails else "runbook_lookup"
-        hist_info = compress_history(history, max_chars=self.settings.max_context_chars // 3)
-        rewritten = rewrite_query(question, hist_info["messages"]) if use_guardrails else question
-        yield {
-            "event": "intent",
-            "data": {
-                "intent": intent,
-                "rewritten_query": rewritten,
-                "history_dropped_turns": hist_info["dropped_turns"],
-                "trace_id": tracer.trace_id,
-            },
-        }
+        with tracer.span(
+            "rag_query_stream",
+            "rag_pipeline",
+            {"variant": self.variant, "mode": "live" if use_live else "replay", "query": question[:120]},
+        ):
+            with tracer.span("intent_and_rewrite", "guardrails") as sp_intent:
+                intent = classify_intent(question) if use_guardrails else "runbook_lookup"
+                hist_info = compress_history(history, max_chars=self.settings.max_context_chars // 3)
+                rewritten = rewrite_query(question, hist_info["messages"]) if use_guardrails else question
+                sp_intent.attributes.update(
+                    {
+                        "intent": intent,
+                        "rewritten_query": rewritten[:160],
+                        "history_dropped_turns": hist_info["dropped_turns"],
+                    }
+                )
 
-        if self.variant == "naive_dense":
-            retrieved = retriever.search_dense_only(rewritten, top_k=top_k)
-            degraded, degrade_reason = False, None
-        elif self.variant == "hybrid_rrf":
-            retrieved = retriever.search_hybrid(rewritten, top_k=top_k, candidate_k=20)
-            degraded, degrade_reason = False, None
-        else:
-            candidates = retriever.search_hybrid(rewritten, top_k=max(12, top_k * 2), candidate_k=24)
             yield {
-                "event": "retrieval",
-                "data": {"candidate_count": len(candidates), "top_sources": [c.chunk.source_file for c in candidates[:5]]},
-            }
-            retrieved, degraded, degrade_reason = retriever.rerank(
-                rewritten,
-                candidates,
-                top_k=top_k,
-                simulate_timeout=simulate_rerank_timeout,
-            )
-            yield {
-                "event": "rerank",
+                "event": "intent",
                 "data": {
-                    "degraded": degraded,
-                    "degrade_reason": degrade_reason,
-                    "top_chunks": [r.chunk.chunk_id for r in retrieved],
+                    "intent": intent,
+                    "rewritten_query": rewritten,
+                    "history_dropped_turns": hist_info["dropped_turns"],
+                    "trace_id": tracer.trace_id,
+                    "mode": "live" if use_live else "replay",
+                    "variant": self.variant,
                 },
             }
 
-        if self.variant != "full":
-            yield {
-                "event": "retrieval",
-                "data": {"candidate_count": len(retrieved), "top_sources": [c.chunk.source_file for c in retrieved[:5]]},
-            }
+            if self.variant == "naive_dense":
+                with tracer.span("retrieval", "retriever", {"variant": self.variant}) as sp_ret:
+                    retrieved = retriever.search_dense_only(rewritten, top_k=top_k)
+                    sp_ret.attributes["returned_count"] = len(retrieved)
+                degraded, degrade_reason = False, None
+                yield {
+                    "event": "retrieval",
+                    "data": {
+                        "candidate_count": len(retrieved),
+                        "top_sources": [c.chunk.source_file for c in retrieved[:5]],
+                        "latency_ms": round((time.perf_counter() - t_start) * 1000.0, 2),
+                    },
+                }
+            elif self.variant == "hybrid_rrf":
+                with tracer.span("retrieval", "retriever", {"variant": self.variant}) as sp_ret:
+                    retrieved = retriever.search_hybrid(rewritten, top_k=top_k, candidate_k=20)
+                    sp_ret.attributes["returned_count"] = len(retrieved)
+                degraded, degrade_reason = False, None
+                yield {
+                    "event": "retrieval",
+                    "data": {
+                        "candidate_count": len(retrieved),
+                        "top_sources": [c.chunk.source_file for c in retrieved[:5]],
+                        "latency_ms": round((time.perf_counter() - t_start) * 1000.0, 2),
+                    },
+                }
+            else:
+                with tracer.span("retrieval", "retriever", {"variant": self.variant}) as sp_ret:
+                    candidates = retriever.search_hybrid(rewritten, top_k=max(12, top_k * 2), candidate_k=24)
+                    sp_ret.attributes["candidate_count"] = len(candidates)
+                yield {
+                    "event": "retrieval",
+                    "data": {
+                        "candidate_count": len(candidates),
+                        "top_sources": [c.chunk.source_file for c in candidates[:5]],
+                        "latency_ms": round((time.perf_counter() - t_start) * 1000.0, 2),
+                    },
+                }
+                with tracer.span("rerank", "retriever") as sp_rr:
+                    retrieved, degraded, degrade_reason = retriever.rerank(
+                        rewritten,
+                        candidates,
+                        top_k=top_k,
+                        simulate_timeout=simulate_rerank_timeout,
+                    )
+                    if degraded:
+                        sp_rr.status = "degraded"
+                        sp_rr.attributes["degrade_reason"] = degrade_reason
+                    sp_rr.attributes["returned_count"] = len(retrieved)
+                yield {
+                    "event": "rerank",
+                    "data": {
+                        "degraded": degraded,
+                        "degrade_reason": degrade_reason,
+                        "top_chunks": [r.chunk.chunk_id for r in retrieved],
+                        "latency_ms": round((time.perf_counter() - t_start) * 1000.0, 2),
+                    },
+                }
 
-        if use_guardrails:
-            refused, refusal_reason = should_refuse(
-                question,
-                intent,
-                retrieved,
-                min_evidence_score=self.settings.min_evidence_score,
-            )
-            if refused:
-                answer_obj = RAGAnswer(
-                    answer=f"抱歉，当前运维知识库中未检索到足够依据回答该问题（{refusal_reason}）。",
-                    citations=[],
-                    confidence=0.0,
-                    refused=True,
-                    refusal_reason=refusal_reason,
-                    intent=intent,
-                    rewritten_query=rewritten,
-                    degraded=degraded,
-                    degrade_reason=degrade_reason,
-                    trace_id=tracer.trace_id,
-                    mode=self.settings.llm_mode,
-                    evidence=self._build_evidence_payload(retrieved[:3]),
+            if use_guardrails:
+                with tracer.span("refusal_gate", "guardrails") as sp_ref:
+                    refused, refusal_reason = should_refuse(
+                        question,
+                        intent,
+                        retrieved,
+                        min_evidence_score=self.settings.min_evidence_score,
+                    )
+                    sp_ref.attributes["refused"] = refused
+                    if refused:
+                        sp_ref.attributes["refusal_reason"] = refusal_reason
+                if refused:
+                    answer_obj = RAGAnswer(
+                        answer=f"抱歉，当前运维知识库中未检索到足够依据回答该问题（{refusal_reason}）。请补充相关运维手册或确认问题范围后再试。",
+                        citations=[],
+                        confidence=0.0,
+                        refused=True,
+                        refusal_reason=refusal_reason,
+                        intent=intent,
+                        rewritten_query=rewritten,
+                        degraded=degraded,
+                        degrade_reason=degrade_reason,
+                        trace_id=tracer.trace_id,
+                        mode="live" if use_live else "replay",
+                        evidence=self._build_evidence_payload(retrieved[:3]),
+                    )
+                    yield {"event": "answer", "data": {"text": answer_obj.answer, "refused": True, "refusal_reason": refusal_reason}}
+                    yield {"event": "citation", "data": {"citations": [], "evidence": answer_obj.evidence}}
+                    yield {"event": "done", "data": answer_obj.model_dump()}
+                    return
+
+            with tracer.span("generate_answer", "llm") as sp_gen:
+                if use_live:
+                    draft = await self._generate_live_draft(
+                        question, retrieved, history, use_parent_context=use_parent
+                    )
+                    sp_gen.attributes["model"] = draft.get("model", self.settings.llm_model)
+                    if draft.get("llm_degraded"):
+                        sp_gen.status = "degraded"
+                        sp_gen.attributes["llm_degrade_reason"] = draft.get("llm_degrade_reason")
+                else:
+                    draft = self.replay_engine.generate_rag_draft(
+                        question, retrieved, use_parent_context=use_parent
+                    )
+                sp_gen.tokens_in = int(draft.get("tokens_in", 0))
+                sp_gen.tokens_out = int(draft.get("tokens_out", 0))
+                self.last_usage = {
+                    "tokens_in": sp_gen.tokens_in,
+                    "tokens_out": sp_gen.tokens_out,
+                    "model": str(draft.get("model", "deterministic-replay" if not use_live else self.settings.llm_model)),
+                    "llm_degraded": bool(draft.get("llm_degraded", False)),
+                }
+
+            with tracer.span("citation_validation", "guardrails") as sp_cit:
+                check = validate_and_repair_citations([str(c) for c in draft.get("citations", [])], retrieved)
+                final_citations = check["citations"] if use_guardrails else [str(c) for c in draft.get("citations", [])]
+                sp_cit.attributes.update(
+                    {"repaired": check["repaired"], "invalid_count": len(check["invalid_citations"])}
                 )
-                yield {"event": "answer", "data": {"text": answer_obj.answer, "refused": True}}
-                yield {"event": "citation", "data": {"citations": [], "evidence": answer_obj.evidence}}
-                yield {"event": "done", "data": answer_obj.model_dump()}
-                return
 
-        if self.settings.is_live_ready():
-            draft = await self._generate_live_draft(
-                question, retrieved, history, use_parent_context=use_parent
+            answer_text = str(draft.get("answer", "")).strip()
+
+            # 按分片推送 token 事件
+            step = 28
+            for i in range(0, len(answer_text), step):
+                yield {"event": "token", "data": {"delta": answer_text[i : i + step]}}
+                await asyncio.sleep(0)
+
+            answer_obj = RAGAnswer(
+                answer=answer_text,
+                citations=final_citations,
+                confidence=round(min(1.0, max(0.0, float(draft.get("confidence", 0.0)))), 4),
+                refused=False,
+                refusal_reason=None,
+                intent=intent,
+                rewritten_query=rewritten,
+                degraded=degraded,
+                degrade_reason=degrade_reason,
+                trace_id=tracer.trace_id,
+                mode="live" if use_live else "replay",
+                evidence=self._build_evidence_payload(retrieved),
             )
-        else:
-            draft = self.replay_engine.generate_rag_draft(
-                question, retrieved, use_parent_context=use_parent
-            )
-
-        check = validate_and_repair_citations([str(c) for c in draft.get("citations", [])], retrieved)
-        final_citations = check["citations"] if use_guardrails else [str(c) for c in draft.get("citations", [])]
-        answer_text = str(draft.get("answer", "")).strip()
-
-        # 按分片推送 token 事件模拟真实流式体验
-        step = 32
-        for i in range(0, len(answer_text), step):
-            yield {"event": "token", "data": {"delta": answer_text[i : i + step]}}
-            await asyncio.sleep(0)
-
-        answer_obj = RAGAnswer(
-            answer=answer_text,
-            citations=final_citations,
-            confidence=round(min(1.0, max(0.0, float(draft.get("confidence", 0.0)))), 4),
-            refused=False,
-            refusal_reason=None,
-            intent=intent,
-            rewritten_query=rewritten,
-            degraded=degraded,
-            degrade_reason=degrade_reason,
-            trace_id=tracer.trace_id,
-            mode=self.settings.llm_mode,
-            evidence=self._build_evidence_payload(retrieved),
-        )
-        yield {"event": "citation", "data": {"citations": final_citations, "evidence": answer_obj.evidence}}
-        yield {"event": "done", "data": answer_obj.model_dump()}
+            yield {"event": "citation", "data": {"citations": final_citations, "evidence": answer_obj.evidence}}
+            yield {"event": "done", "data": answer_obj.model_dump()}

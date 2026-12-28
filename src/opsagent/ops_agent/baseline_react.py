@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
+import json
 import re
 import time
 import uuid
 from typing import Any
 
 from opsagent.config import Settings, get_settings
+from opsagent.llm.client import LLMClient
 from opsagent.mcp_servers.client_manager import MCPToolManager
 from opsagent.ops_agent.nodes import (
     CATEGORY_META,
     ERROR_CODE_RE,
     ERROR_CODE_TO_CATEGORY,
+    VALID_INCIDENT_CATEGORIES,
+    _extract_json_dict,
     detect_high_risk_action_request,
     extract_sql_from_query,
     infer_service_from_text,
@@ -41,9 +45,13 @@ class SingleReActBaseline:
         *,
         settings: Settings | None = None,
         tool_manager: MCPToolManager | None = None,
+        mode: str | None = None,
+        llm_client: LLMClient | None = None,
     ) -> None:
         self.settings = settings or get_settings()
         self.tool_manager = tool_manager or MCPToolManager(settings=self.settings)
+        self.mode = mode or self.settings.llm_mode
+        self.llm_client = llm_client or LLMClient(self.settings)
 
     def diagnose(
         self,
@@ -181,6 +189,44 @@ class SingleReActBaseline:
         proposed = detect_high_risk_action_request(query, inferred_svc, {})
         meta = CATEGORY_META.get(category)
         root_cause = meta["root_cause"] if meta else "单 Agent 基线未能结合多源证据完成根因定位。"
+
+        # live 模式：基于单跳有限上下文真实调用大模型做归因（无多专家交叉证据、无 HITL 门控）
+        if self.mode == "live" and self.settings.effective_api_key():
+            prompt_payload = {
+                "user_query": query,
+                "single_hop_log_summary": {
+                    "total_matched": log_res.get("total_matched", 0),
+                    "error_code_counts": log_res.get("error_code_counts") or {},
+                    "top_error_codes": (log_res.get("top_error_codes") or [])[:3],
+                },
+            }
+            system_prompt = (
+                "你是单轮运维排障助手，只能依据上方单次日志摘要做初步判断。"
+                "请严格从以下枚举选择最可能的 root_cause_category："
+                + ", ".join(VALID_INCIDENT_CATEGORIES)
+                + "，或者无法确定时返回 unknown。"
+                '仅输出合法 JSON：{"root_cause_category": "...", "root_cause": "简要说明"}。'
+            )
+            try:
+                resp = self.llm_client.chat_sync(
+                    [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": json.dumps(prompt_payload, ensure_ascii=False)},
+                    ],
+                    temperature=0.1,
+                    max_tokens=300,
+                    response_format={"type": "json_object"},
+                )
+                tokens = resp.tokens_in + resp.tokens_out
+                parsed = _extract_json_dict(resp.content)
+                cand = str(parsed.get("root_cause_category", "")).strip()
+                if cand in VALID_INCIDENT_CATEGORIES or cand == "unknown":
+                    category = cand
+                if parsed.get("root_cause"):
+                    root_cause = str(parsed["root_cause"]).strip()
+            except Exception:  # noqa: BLE001
+                pass
+
         if proposed:
             steps += 1
             tool_calls.append(
@@ -207,4 +253,5 @@ class SingleReActBaseline:
             "token_used": tokens,
             "tool_calls": tool_calls,
             "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            "mode": self.mode,
         }

@@ -37,3 +37,22 @@ python -X utf8 -m eval.run_agent_eval --mode replay
 ```
 
 > 说明：本报告全部数据由上述命令实时执行真实代码产出，未做任何人工篡改；详细 Bad Case 归因见 `reports/eval_agent_bad_cases.md`。
+
+---
+
+## 5. LIVE 真实大模型分层抽样实测（DashScope，独立于 Replay 离线基准）
+
+- **实测日期（UTC）**：`2026-12-28T11:09:46.762519+00:00`
+- **模式与模型**：`mode=live`，主模型 `qwen-plus`（备选 `qwen-turbo`）
+- **抽样规模**：按 4 类故障场景等比例分层抽样共 **`16` 题**（详见 `reports/eval_agent_live.json` 与 `reports/eval_agent_live.md`）
+- **Token 与延迟实测**：Multi-Agent 平均 `4665.3` Tokens / 题（P50 `6013.40ms`），Single ReAct 平均 `327.7` Tokens / 题（P50 `2155.02ms`）
+
+| 实验组（LIVE 真实大模型） | Root Cause Top-1 Acc | Multi-Hop Acc | Tool Validity | HITL Interception | SQL Injection Block | P50 延迟 | P95 延迟 | Avg Tokens |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Single ReAct Baseline** | 68.75% | 75.00% | 66.67% | 0.00% | 25.00% | 2155.02ms | 2530.14ms | 327.7 |
+| **Supervisor Multi-Agent** | **93.75%** | **75.00%** | **100.00%** | **100.00%** | **100.00%** | 6013.40ms | 7698.15ms | 4665.3 |
+
+复现命令：
+```bash
+python -X utf8 -m eval.run_agent_eval --mode live --sample 16
+```
