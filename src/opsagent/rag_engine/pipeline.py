@@ -100,6 +100,7 @@ class RAGPipeline:
         self.chunks: list[DocumentChunk] = []
         self.retriever: HybridRetriever | None = retriever
         self.last_usage: dict[str, Any] = {}
+        self.last_timings: dict[str, float] = {}
         self.last_index_notice: str | None = None
         if retriever is not None:
             self.chunks = list(retriever.chunks)
@@ -467,6 +468,10 @@ class RAGPipeline:
         use_parent = self.variant != "naive_dense"
         eff_mode = mode or self.settings.llm_mode
         use_live = self._should_use_live(eff_mode)
+        t_query_start = time.perf_counter()
+        retrieval_ms = 0.0
+        rerank_ms = 0.0
+        llm_ms = 0.0
 
         with tracer.span(
             "rag_query",
@@ -490,14 +495,19 @@ class RAGPipeline:
             degraded = False
             degrade_reason: str | None = None
             with tracer.span("retrieval", "retriever", {"variant": self.variant}) as sp_ret:
+                t_ret_start = time.perf_counter()
                 if self.variant == "naive_dense":
                     retrieved = retriever.search_dense_only(rewritten, top_k=top_k)
+                    retrieval_ms = round((time.perf_counter() - t_ret_start) * 1000.0, 2)
                 elif self.variant == "hybrid_rrf":
                     retrieved = retriever.search_hybrid(rewritten, top_k=top_k, candidate_k=20)
+                    retrieval_ms = round((time.perf_counter() - t_ret_start) * 1000.0, 2)
                 else:
                     candidates = retriever.search_hybrid(rewritten, top_k=max(12, top_k * 2), candidate_k=24)
+                    retrieval_ms = round((time.perf_counter() - t_ret_start) * 1000.0, 2)
                     sp_ret.attributes["candidate_count"] = len(candidates)
                     with tracer.span("rerank", "retriever") as sp_rr:
+                        t_rr_start = time.perf_counter()
                         retrieved, degraded, degrade_reason = retriever.rerank(
                             rewritten,
                             candidates,
@@ -505,6 +515,7 @@ class RAGPipeline:
                             simulate_timeout=simulate_rerank_timeout,
                             simulate_error=simulate_rerank_error,
                         )
+                        rerank_ms = round((time.perf_counter() - t_rr_start) * 1000.0, 2)
                         if degraded:
                             sp_rr.status = "degraded"
                             sp_rr.attributes["degrade_reason"] = degrade_reason
@@ -530,6 +541,12 @@ class RAGPipeline:
                             "model": "refusal-gate",
                             "llm_degraded": False,
                         }
+                        self.last_timings = {
+                            "retrieval_ms": retrieval_ms,
+                            "rerank_ms": rerank_ms,
+                            "llm_ms": 0.0,
+                            "total_ms": round((time.perf_counter() - t_query_start) * 1000.0, 2),
+                        }
                         return RAGAnswer(
                             answer=f"抱歉，当前运维知识库中未检索到足够依据回答该问题（{refusal_reason}）。请补充相关运维手册或确认问题范围后再试。",
                             citations=[],
@@ -547,6 +564,7 @@ class RAGPipeline:
 
             # Step 4: 答案生成（支持 live / replay 及测试注入 override_draft）
             with tracer.span("generate_answer", "llm") as sp_gen:
+                t_llm_start = time.perf_counter()
                 if override_draft is not None:
                     draft = dict(override_draft)
                 elif use_live:
@@ -566,6 +584,7 @@ class RAGPipeline:
                         retrieved,
                         use_parent_context=use_parent,
                     )
+                llm_ms = round((time.perf_counter() - t_llm_start) * 1000.0, 2)
                 sp_gen.tokens_in = int(draft.get("tokens_in", 0))
                 sp_gen.tokens_out = int(draft.get("tokens_out", 0))
                 self.last_usage = {
@@ -591,6 +610,12 @@ class RAGPipeline:
             else:
                 final_citations = raw_citations
 
+            self.last_timings = {
+                "retrieval_ms": retrieval_ms,
+                "rerank_ms": rerank_ms,
+                "llm_ms": llm_ms,
+                "total_ms": round((time.perf_counter() - t_query_start) * 1000.0, 2),
+            }
             return RAGAnswer(
                 answer=str(draft.get("answer", "")).strip(),
                 citations=final_citations,
