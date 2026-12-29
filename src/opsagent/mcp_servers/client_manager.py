@@ -18,7 +18,7 @@ from mcp import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
 
 from opsagent.config import Settings, get_settings
-from opsagent.core.tracing import TraceRecorder
+from opsagent.core.tracing import TraceRecorder, sanitize_trace_value
 from opsagent.mcp_servers import kb_server, log_server, probe_server, sql_server
 from opsagent.ops_agent.approval_store import ApprovalStore
 from opsagent.rag_engine.pipeline import RAGPipeline
@@ -315,11 +315,47 @@ class MCPToolManager:
                 }
             )
 
+        def _summarize_output(res: dict[str, Any]) -> str:
+            if res.get("blocked"):
+                return f"[SQL_AST_BLOCKED] {res.get('error', '危险 SQL 已拦截')}"[:240]
+            if not res.get("ok", False):
+                return f"ERROR: {res.get('error', 'unknown')}"[:240]
+            if tool_name == "search_logs":
+                return (
+                    f"命中 {res.get('total_matched', 0)} 条日志，"
+                    f"错误码={res.get('error_code_counts') or {}}，"
+                    f"P95={res.get('p95_latency_ms', 0)}ms"
+                )
+            if tool_name == "query_readonly_sql":
+                return f"只读 SQL 通过 AST 校验，返回 {res.get('row_count', 0)} 行"
+            if tool_name == "probe_service_status":
+                return (
+                    f"服务={res.get('service', '')} 状态={res.get('health_status', 'UNKNOWN')} "
+                    f"异常数={len(res.get('anomalies') or [])}"
+                )
+            if tool_name == "query_runbook_rag":
+                return (
+                    f"召回 {len(res.get('citations') or [])} 条引用，"
+                    f"置信度={res.get('confidence', 0.0)}，拒答={res.get('refused', False)}"
+                )
+            if tool_name == "execute_remediation_action":
+                return (
+                    f"审批单={res.get('approval_id', '')} 状态={res.get('status', '')} "
+                    f"execution_count={res.get('execution_count', 0)}"
+                )
+            return json.dumps(sanitize_trace_value(res), ensure_ascii=False)[:240]
+
         if trace is not None:
+            safe_args = sanitize_trace_value(args)
             with trace.span(
                 f"mcp:{tool_name}",
                 "mcp_tool",
-                {"server": server_name, "transport": self.transport},
+                {
+                    "tool_name": tool_name,
+                    "server": server_name,
+                    "transport": self.transport,
+                    "input_summary": json.dumps(safe_args, ensure_ascii=False)[:320],
+                },
             ) as sp:
                 try:
                     result = await _execute()
@@ -343,6 +379,26 @@ class MCPToolManager:
                         sp.status = "error"
                         sp.error_type = "SQLGuardrailBlocked" if result.get("blocked") else "ToolError"
                 sp.attributes["blocked"] = bool(result.get("blocked", False))
+                sp.attributes["output_summary"] = _summarize_output(result)
+                if tool_name == "query_runbook_rag" and isinstance(result, dict):
+                    cits = [str(c) for c in (result.get("citations") or [])]
+                    if cits:
+                        sp.attributes["citations"] = cits
+                    ev_list = result.get("evidence") or []
+                    if isinstance(ev_list, list) and ev_list:
+                        sp.attributes["evidence_snippets"] = [
+                            {
+                                "chunk_id": str(ev.get("chunk_id", "")),
+                                "source_file": str(ev.get("source_file", "")),
+                                "page_start": int(ev.get("page_start", 1) or 1),
+                                "page_end": int(ev.get("page_end", 1) or 1),
+                                "section": str(ev.get("section", "")),
+                                "rerank_score": float(ev.get("rerank_score", 0.0) or 0.0),
+                                "excerpt": str(ev.get("excerpt", ""))[:240],
+                            }
+                            for ev in ev_list[:5]
+                            if isinstance(ev, dict)
+                        ]
                 latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
                 _record_audit(result, latency_ms)
                 return result

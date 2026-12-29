@@ -8,7 +8,13 @@ on:
 
 jobs:
   lint-and-test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONUTF8: "1"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -30,9 +36,7 @@ jobs:
 
       - name: Verify non-editable cross-CWD CLI imports
         run: |
-          PYTHONPATH="$PWD/src" OPSAGENT_PROJECT_ROOT="$PWD" python -X utf8 -c "import os; os.chdir('/tmp'); import opsagent.cli; import opsagent.eval.run_rag_eval; import opsagent.eval.run_agent_eval"
-          (cd /tmp && PYTHONPATH="$GITHUB_WORKSPACE/src" OPSAGENT_PROJECT_ROOT="$GITHUB_WORKSPACE" python -X utf8 -m opsagent.cli eval-rag --help)
-          (cd /tmp && PYTHONPATH="$GITHUB_WORKSPACE/src" OPSAGENT_PROJECT_ROOT="$GITHUB_WORKSPACE" python -X utf8 -m opsagent.cli eval-agent --help)
+          python -X utf8 -c "import os, subprocess, sys, tempfile; root = os.getcwd(); env = os.environ.copy(); env['PYTHONPATH'] = os.path.join(root, 'src'); env['OPSAGENT_PROJECT_ROOT'] = root; tmp = tempfile.gettempdir(); subprocess.run([sys.executable, '-X', 'utf8', '-c', 'import opsagent.cli, opsagent.eval.run_rag_eval, opsagent.eval.run_agent_eval'], cwd=tmp, env=env, check=True); subprocess.run([sys.executable, '-X', 'utf8', '-m', 'opsagent.cli', 'eval-rag', '--help'], cwd=tmp, env=env, check=True); subprocess.run([sys.executable, '-X', 'utf8', '-m', 'opsagent.cli', 'eval-agent', '--help'], cwd=tmp, env=env, check=True)"
 
       - name: Seed deterministic sandbox and run pytest
         run: |

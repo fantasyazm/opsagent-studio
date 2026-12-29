@@ -10,6 +10,7 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any, Literal
 
+import numpy as np
 from pydantic import BaseModel, Field
 
 from opsagent.config import Settings, get_settings
@@ -17,6 +18,13 @@ from opsagent.core.schemas import DocumentChunk, RAGAnswer, RetrievedChunk
 from opsagent.core.tracing import TraceRecorder
 from opsagent.llm.client import LLMClient
 from opsagent.llm.replay import DeterministicReplayEngine
+from opsagent.rag_engine.backends import (
+    ApiDenseEncoder,
+    ApiRerankClient,
+    BackendConfigError,
+    EmbeddingDimensionError,
+    build_dimension_rebuild_hint,
+)
 from opsagent.rag_engine.guardrails import (
     classify_intent,
     compress_history,
@@ -25,7 +33,7 @@ from opsagent.rag_engine.guardrails import (
     validate_and_repair_citations,
 )
 from opsagent.rag_engine.parser import load_corpus
-from opsagent.rag_engine.retriever import HybridRetriever
+from opsagent.rag_engine.retriever import HybridRetriever, LocalDenseEncoder
 
 RAGVariant = Literal["naive_dense", "hybrid_rrf", "full"]
 
@@ -71,6 +79,8 @@ class RAGPipeline:
         traces_dir: Path | None = None,
         persist_traces: bool = True,
         retriever: HybridRetriever | None = None,
+        encoder: LocalDenseEncoder | ApiDenseEncoder | None = None,
+        rerank_client: ApiRerankClient | None = None,
         llm_client: LLMClient | None = None,
         replay_engine: DeterministicReplayEngine | None = None,
     ) -> None:
@@ -84,10 +94,13 @@ class RAGPipeline:
         self.persist_traces = persist_traces
         self.llm_client = llm_client or LLMClient(self.settings)
         self.replay_engine = replay_engine or DeterministicReplayEngine()
+        self._custom_encoder = encoder
+        self._custom_rerank_client = rerank_client
 
         self.chunks: list[DocumentChunk] = []
         self.retriever: HybridRetriever | None = retriever
         self.last_usage: dict[str, Any] = {}
+        self.last_index_notice: str | None = None
         if retriever is not None:
             self.chunks = list(retriever.chunks)
 
@@ -103,32 +116,160 @@ class RAGPipeline:
     def __exit__(self, *args: Any) -> None:
         self.close()
 
-    def build_index(self, *, force: bool = False) -> int:
-        """构建或加载持久化分块索引，返回分块总数。"""
+    def _effective_embedding_model_id(self) -> str:
+        if self.settings.embedding_backend == "local":
+            return "local-hash-512"
+        return self.settings.embedding_model
+
+    def _expected_embedding_dim(self) -> int | None:
+        if self._custom_encoder is not None and self._custom_encoder.dim:
+            return int(self._custom_encoder.dim)
+        if self.settings.embedding_backend == "local":
+            return 512
+        return self.settings.embedding_dimensions
+
+    def check_cache_compatibility(self) -> tuple[bool, str | None]:
+        """检查本地索引缓存与当前 Embedding 后端/模型/维度配置是否兼容，不兼容时返回重建提示。"""
+        if not self.cache_path.exists():
+            return True, None
+        try:
+            raw = json.loads(self.cache_path.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            return False, "检测到索引缓存文件损坏，请重建索引（build_index(force=True) 或 POST /api/v1/rag/ingest）。"
+
+        cur_backend = self.settings.embedding_backend
+        cur_model = self._effective_embedding_model_id()
+        cur_dim = self._expected_embedding_dim()
+
+        if isinstance(raw, list):
+            if cur_backend == "api":
+                return (
+                    False,
+                    build_dimension_rebuild_hint(
+                        expected_dim=cur_dim,
+                        actual_dim=None,
+                        reason="检测到旧版纯分块缓存未包含 API 向量矩阵（当前 EMBEDDING_BACKEND='api'）",
+                    ),
+                )
+            return True, None
+
+        if not isinstance(raw, dict) or not isinstance(raw.get("chunks"), list):
+            return False, "检测到索引缓存格式无效，请重建索引（build_index(force=True)）。"
+
+        meta = raw.get("index_meta") if isinstance(raw.get("index_meta"), dict) else {}
+        cached_backend = str(meta.get("embedding_backend", "local"))
+        cached_model = str(meta.get("embedding_model", "local-hash-512"))
+        cached_dim = meta.get("embedding_dim")
+        cached_dim_int = int(cached_dim) if isinstance(cached_dim, int) else None
+
+        if cached_backend != cur_backend or cached_model != cur_model:
+            return (
+                False,
+                build_dimension_rebuild_hint(
+                    expected_dim=cur_dim,
+                    actual_dim=cached_dim_int,
+                    reason=(
+                        f"检测到向量配置变更（缓存: {cached_backend}/{cached_model}，"
+                        f"当前: {cur_backend}/{cur_model}）"
+                    ),
+                ),
+            )
+        if cur_dim is not None and cached_dim_int is not None and cached_dim_int != cur_dim:
+            return (
+                False,
+                build_dimension_rebuild_hint(
+                    expected_dim=cur_dim,
+                    actual_dim=cached_dim_int,
+                    reason="检测到索引向量维度变更",
+                ),
+            )
+        if cur_backend == "api" and not isinstance(raw.get("embeddings"), list):
+            return (
+                False,
+                build_dimension_rebuild_hint(
+                    expected_dim=cur_dim,
+                    actual_dim=cached_dim_int,
+                    reason="检测到缓存缺少 API 向量矩阵",
+                ),
+            )
+        return True, None
+
+    def build_index(
+        self,
+        *,
+        force: bool = False,
+        auto_rebuild_on_dim_change: bool = True,
+    ) -> int:
+        """构建或加载持久化分块/向量索引，返回分块总数。"""
+        self.last_index_notice = None
         if not force and self.cache_path.exists():
-            try:
-                raw = json.loads(self.cache_path.read_text(encoding="utf-8"))
-                new_chunks = [DocumentChunk.model_validate(item) for item in raw]
-                new_retriever = HybridRetriever(new_chunks, settings=self.settings)
-                if self.retriever is not None:
-                    self.retriever.close()
-                self.chunks = new_chunks
-                self.retriever = new_retriever
-                return len(self.chunks)
-            except Exception:  # noqa: BLE001
-                pass
+            compatible, hint = self.check_cache_compatibility()
+            if not compatible:
+                self.last_index_notice = hint
+                if not auto_rebuild_on_dim_change:
+                    raise EmbeddingDimensionError(
+                        hint or build_dimension_rebuild_hint(expected_dim=None, actual_dim=None)
+                    )
+            else:
+                try:
+                    raw = json.loads(self.cache_path.read_text(encoding="utf-8"))
+                    if isinstance(raw, list):
+                        raw_chunks = raw
+                        precomputed = None
+                    else:
+                        raw_chunks = raw.get("chunks") or []
+                        raw_emb = raw.get("embeddings")
+                        precomputed = (
+                            np.asarray(raw_emb, dtype=np.float32)
+                            if isinstance(raw_emb, list) and raw_emb
+                            else None
+                        )
+                    new_chunks = [DocumentChunk.model_validate(item) for item in raw_chunks]
+                    new_retriever = HybridRetriever(
+                        new_chunks,
+                        settings=self.settings,
+                        encoder=self._custom_encoder,
+                        rerank_client=self._custom_rerank_client,
+                        precomputed_embeddings=precomputed,
+                    )
+                    if self.retriever is not None:
+                        self.retriever.close()
+                    self.chunks = new_chunks
+                    self.retriever = new_retriever
+                    return len(self.chunks)
+                except (BackendConfigError, EmbeddingDimensionError):
+                    raise
+                except Exception:  # noqa: BLE001
+                    pass
 
         parse_mode = "naive" if self.variant == "naive_dense" else "enhanced"
         new_chunks = load_corpus(self.sandbox_dir, mode=parse_mode)
-        new_retriever = HybridRetriever(new_chunks, settings=self.settings)
+        new_retriever = HybridRetriever(
+            new_chunks,
+            settings=self.settings,
+            encoder=self._custom_encoder,
+            rerank_client=self._custom_rerank_client,
+        )
         if self.retriever is not None:
             self.retriever.close()
         self.chunks = new_chunks
         self.retriever = new_retriever
 
         self.cache_path.parent.mkdir(parents=True, exist_ok=True)
+        cache_payload: dict[str, Any] = {
+            "schema_version": 2,
+            "index_meta": {
+                "embedding_backend": self.settings.embedding_backend,
+                "embedding_model": self._effective_embedding_model_id(),
+                "embedding_dim": new_retriever.embedding_dim,
+                "chunk_count": len(self.chunks),
+            },
+            "chunks": [c.model_dump() for c in self.chunks],
+        }
+        if self.settings.embedding_backend == "api" and new_retriever.dense_matrix.size > 0:
+            cache_payload["embeddings"] = np.round(new_retriever.dense_matrix, 6).tolist()
         self.cache_path.write_text(
-            json.dumps([c.model_dump() for c in self.chunks], ensure_ascii=False, indent=2),
+            json.dumps(cache_payload, ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
         return len(self.chunks)
@@ -138,6 +279,29 @@ class RAGPipeline:
             self.build_index(force=False)
         assert self.retriever is not None
         return self.retriever
+
+    def _build_trace_evidence_snippets(
+        self,
+        retrieved: list[RetrievedChunk],
+        *,
+        limit: int = 5,
+    ) -> list[dict[str, Any]]:
+        """生成落盘 Trace 用的轻量引用来源片段摘要（便于前端回放面板直接呈现）。"""
+        snippets: list[dict[str, Any]] = []
+        for r in retrieved[:limit]:
+            snippets.append(
+                {
+                    "chunk_id": r.chunk.chunk_id,
+                    "source_file": r.chunk.source_file,
+                    "page_start": r.chunk.page_start,
+                    "page_end": r.chunk.page_end,
+                    "section": r.chunk.section,
+                    "rerank_score": r.rerank_score,
+                    "rrf_score": r.rrf_score,
+                    "excerpt": r.chunk.content[:240],
+                }
+            )
+        return snippets
 
     def _build_evidence_payload(self, retrieved: list[RetrievedChunk]) -> list[dict[str, Any]]:
         return [
@@ -345,6 +509,8 @@ class RAGPipeline:
                             sp_rr.status = "degraded"
                             sp_rr.attributes["degrade_reason"] = degrade_reason
                 sp_ret.attributes["returned_count"] = len(retrieved)
+                sp_ret.attributes["top_sources"] = [r.chunk.source_file for r in retrieved[:5]]
+                sp_ret.attributes["evidence_snippets"] = self._build_trace_evidence_snippets(retrieved)
 
             # Step 3: 拒答门控（仅 Full 模式开启防幻觉拒答）
             if use_guardrails:
@@ -419,6 +585,7 @@ class RAGPipeline:
                         {
                             "repaired": check["repaired"],
                             "invalid_count": len(check["invalid_citations"]),
+                            "citations": final_citations,
                         }
                     )
             else:
@@ -515,6 +682,8 @@ class RAGPipeline:
                         retriever.search_dense_only, rewritten, top_k=top_k
                     )
                     sp_ret.attributes["returned_count"] = len(retrieved)
+                sp_ret.attributes["top_sources"] = [r.chunk.source_file for r in retrieved[:5]]
+                sp_ret.attributes["evidence_snippets"] = self._build_trace_evidence_snippets(retrieved)
                 degraded, degrade_reason = False, None
                 yield {
                     "event": "retrieval",
@@ -530,6 +699,8 @@ class RAGPipeline:
                         retriever.search_hybrid, rewritten, top_k=top_k, candidate_k=20
                     )
                     sp_ret.attributes["returned_count"] = len(retrieved)
+                sp_ret.attributes["top_sources"] = [r.chunk.source_file for r in retrieved[:5]]
+                sp_ret.attributes["evidence_snippets"] = self._build_trace_evidence_snippets(retrieved)
                 degraded, degrade_reason = False, None
                 yield {
                     "event": "retrieval",
@@ -639,7 +810,12 @@ class RAGPipeline:
                 check = validate_and_repair_citations([str(c) for c in draft.get("citations", [])], retrieved)
                 final_citations = check["citations"] if use_guardrails else [str(c) for c in draft.get("citations", [])]
                 sp_cit.attributes.update(
-                    {"repaired": check["repaired"], "invalid_count": len(check["invalid_citations"])}
+                    {
+                        "repaired": check["repaired"],
+                        "invalid_count": len(check["invalid_citations"]),
+                        "citations": final_citations,
+                        "evidence_snippets": self._build_trace_evidence_snippets(retrieved),
+                    }
                 )
 
             answer_text = str(draft.get("answer", "")).strip()

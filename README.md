@@ -189,9 +189,9 @@ flowchart TB
 
 | 实验组 | 分块数 | Context Recall@5 | Faithfulness | Answer Relevancy | Citation Precision | Hallucination Rate ↓ | Refusal Acc | Refusal F1 | P50 延迟 | P95 延迟 |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Baseline 1: Naive Dense** | 104 | 81.79% | 53.15% | 52.20% | 76.32% | 70.83% | 79.17% | 0.00% | 0.63ms | 0.79ms |
-| **Baseline 2: Hybrid BM25+Dense+RRF** | 114 | 99.66% | 69.15% | 93.21% | 86.67% | 26.67% | 79.17% | 0.00% | 1.30ms | 1.59ms |
-| **Full: Hybrid+Rerank+Rewrite+Guardrail** | 114 | **97.58%** | **90.39%** | **93.74%** | 81.93% | **5.00%** | **100.00%** | **100.00%** | 4.03ms | 5.13ms |
+| **Baseline 1: Naive Dense** | 104 | 81.79% | 53.15% | 52.20% | 76.32% | 70.83% | 79.17% | 0.00% | 0.84ms | 1.29ms |
+| **Baseline 2: Hybrid BM25+Dense+RRF** | 114 | 99.66% | 69.15% | 93.21% | 86.67% | 26.67% | 79.17% | 0.00% | 1.67ms | 2.19ms |
+| **Full: Hybrid+Rerank+Rewrite+Guardrail** | 114 | **97.58%** | **90.39%** | **93.74%** | 81.93% | **5.00%** | **100.00%** | **100.00%** | 4.04ms | 5.35ms |
 
 #### 2.2 Multi-Agent 54 题全量架构对比（`mode=replay`，分母：54 题 = 单域 14 / 多跳 16 / HITL 14 / SQL 拦截 10）
 

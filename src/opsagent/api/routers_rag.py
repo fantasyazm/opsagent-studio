@@ -89,6 +89,10 @@ async def ingest_knowledge_base(
         "document_count": len(doc_ids),
         "chunk_count": chunk_count,
         "crosspage_table_chunks": crosspage_tables,
+        "embedding_backend": pipeline.settings.embedding_backend,
+        "rerank_backend": pipeline.settings.rerank_backend,
+        "embedding_dim": pipeline.retriever.embedding_dim if pipeline.retriever is not None else 0,
+        "index_notice": pipeline.last_index_notice,
     }
 
 

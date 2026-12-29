@@ -82,9 +82,21 @@ python -X utf8 -m opsagent.cli serve --host 127.0.0.1 --port 18080
 | `LLM_FALLBACK_MODEL` | `qwen-turbo` | 主模型失败或限流时的自动降级模型 |
 | `CORS_ALLOW_ORIGINS` | `http://127.0.0.1:18080,http://localhost:18080,http://127.0.0.1:8000,http://localhost:8000` | 逗号分隔的 CORS 白名单源（禁止通配符 `*`） |
 | `OPSAGENT_API_TOKEN` | 空 | 可选访问令牌；留空时本地开发开箱演示，**生产环境建议配置非空强随机令牌** |
-| `EMBEDDING_BACKEND` | `local` | 向量后端（当前版本仅支持 `local`；设为 `api` 等未实现后端将显式抛出 `ValueError`，禁止静默回退） |
-| `RERANK_BACKEND` | `local` | 重排后端（当前版本仅支持 `local`；设为 `api` 等未实现后端将显式抛出 `ValueError`，禁止静默回退） |
-| `RERANK_TIMEOUT_SEC` | `1.5` | 重排超时阈值（秒），超时自动降级回退 Hybrid RRF |
+| `EMBEDDING_BACKEND` | `local` | 向量后端：支持 `local`（本地确定性哈希投影）或 `api`（OpenAI 兼容 Embeddings REST）；非法值或 `api` 缺少 Key 时显式抛 `ValueError`，禁止静默回退 |
+| `EMBEDDING_MODEL` | `text-embedding-v3` | `EMBEDDING_BACKEND=api` 时使用的向量模型名 |
+| `EMBEDDING_BASE_URL` | 空（复用 `OPENAI_BASE_URL`） | 可选独立 Embeddings 基地址（自动补全 `/embeddings`） |
+| `EMBEDDING_API_KEY` | 空（复用全局 Key） | 可选独立 Embeddings 密钥；缺省时依次读取 `OPENAI_API_KEY` / `DASHSCOPE_API_KEY` |
+| `EMBEDDING_DIMENSIONS` | 空 | 可选向量维度期望值；透传并强校验返回维数，若与缓存索引维度不一致则提示重建索引 |
+| `EMBEDDING_BATCH_SIZE` | `10` | Embeddings 请求批量分片大小（默认 `10` 兼容 DashScope 单批限制，上限 `2048`） |
+| `EMBEDDING_TIMEOUT_SEC` | `20.0` | Embeddings 单次 HTTP 请求超时（秒） |
+| `EMBEDDING_MAX_RETRIES` | `2` | Embeddings 遇到超时、`429` 或 `5xx` 时的指数退避重试次数（`401`/`400` 立即失败） |
+| `RERANK_BACKEND` | `local` | 重排后端：支持 `local`（本地跨交互重排）或 `api`（通用 `/rerank` 与 DashScope Text Rerank REST）；非法值或 `api` 缺 Key 显式抛 `ValueError` |
+| `RERANK_MODEL` | `gte-rerank-v2` | `RERANK_BACKEND=api` 时使用的重排模型名 |
+| `RERANK_BASE_URL` | 空（百炼默认 DashScope Rerank 端点） | 可选自定义 Rerank REST 端点（支持 DashScope 原生与 Cohere/Jina/vLLM 标准 `/rerank`） |
+| `RERANK_API_KEY` | 空（复用全局 Key） | 可选独立 Rerank 密钥；缺省时依次读取 `OPENAI_API_KEY` / `DASHSCOPE_API_KEY` |
+| `RERANK_API_FORMAT` | `auto` | Rerank 请求/响应协议：`auto`（按 URL 自动识别）、`dashscope` 或 `standard` |
+| `RERANK_TIMEOUT_SEC` | `1.5` | 重排超时阈值（秒），超时或上游不可用时自动优雅降级回退 Hybrid RRF |
+| `RERANK_MAX_RETRIES` | `1` | Rerank 遇到超时、`429` 或 `5xx` 时的重试次数 |
 | `MIN_EVIDENCE_SCORE` | `0.32` | 拒答门控最低证据置信度阈值 |
 | `MAX_CONTEXT_CHARS` | `4000` | RAG 与多轮上下文最大字符预算 |
 | `MAX_AGENT_STEPS` | `8` | Multi-Agent 单次运行最大步数上限 |
@@ -134,13 +146,13 @@ python -X utf8 -m opsagent.cli serve --host 127.0.0.1 --port 18080
 | `GET` | `/api/v1/agent/approvals` | `status`（可选：`PENDING`/`EXECUTED`/`REJECTED`）, `limit` | 查询 HITL 审批历史队列 |
 | `GET` | `/api/v1/agent/threads/{thread_id}` | 路径参数 `thread_id` | 查询 `SqliteSaver` 中持久化线程快照、中断载荷与关联审批单 |
 
-### 3.4 评测与 Trace 观测接口（`/api/v1`）
+### 3.4 评测与 Trace 只读回放接口（`/api/v1`）
 
 | 方法 | 路径 | 说明 |
 | :--- | :--- | :--- |
 | `GET` | `/api/v1/eval/reports` | 读取 `reports/` 下已落盘的 `rag_replay`、`agent_replay`、`rag_live`、`agent_live` 评测汇总 JSON |
-| `GET` | `/api/v1/traces` | 按修改时间倒序列出最近落盘的 JSONL Trace 摘要（支持 `limit` 参数） |
-| `GET` | `/api/v1/traces/{trace_id}` | 返回指定 Trace 的完整 Span 列表，包含瀑布图相对偏移 `offset_ms` 与 `end_offset_ms` |
+| `GET` | `/api/v1/traces` | 只读列出 `data/traces/` 直接子级的合法 `.json`/`.jsonl` Trace 摘要（支持 `limit`、`status`、`q` 筛选，内置脱敏示例 Trace 供开箱预览） |
+| `GET` | `/api/v1/traces/{trace_id}` | 只读返回指定 Trace 的完整脱敏详情（严格正则校验 + 路径穿越/软链防护 + 敏感键与本机路径脱敏），包含瀑布图 `offset_ms`/`depth`、结构化 `tool_calls` 输入输出摘要与 `evidence_snippets` 引用来源片段 |
 
 ---
 

@@ -15,6 +15,7 @@ DEFAULT_CORS_ALLOW_ORIGINS = (
     "http://127.0.0.1:8000,http://localhost:8000"
 )
 DASHSCOPE_COMPAT_BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+DASHSCOPE_RERANK_URL = "https://dashscope.aliyuncs.com/api/v1/services/rerank/text-rerank/text-rerank"
 
 
 def resolve_project_root(override: str | Path | None = None) -> Path:
@@ -76,11 +77,25 @@ class Settings(BaseSettings):
     )
     opsagent_api_token: str = Field(default="", alias="OPSAGENT_API_TOKEN")
 
-    # 向量与重排配置（当前仅支持 local；设为非 local 时显式报错，禁止静默回退）
+    # 向量与重排配置（支持 local 与 api；非法值或 api 缺 Key 均显式报错，禁止静默回退）
     embedding_backend: str = Field(default="local", alias="EMBEDDING_BACKEND")
     embedding_model: str = Field(default="text-embedding-v3", alias="EMBEDDING_MODEL")
+    embedding_base_url: str = Field(default="", alias="EMBEDDING_BASE_URL")
+    embedding_api_key: str = Field(default="", alias="EMBEDDING_API_KEY")
+    embedding_dimensions: int | None = Field(default=None, ge=1, le=8192, alias="EMBEDDING_DIMENSIONS")
+    embedding_batch_size: int = Field(default=10, ge=1, le=2048, alias="EMBEDDING_BATCH_SIZE")
+    embedding_timeout_sec: float = Field(default=20.0, gt=0.0, alias="EMBEDDING_TIMEOUT_SEC")
+    embedding_max_retries: int = Field(default=2, ge=0, le=5, alias="EMBEDDING_MAX_RETRIES")
+
     rerank_backend: str = Field(default="local", alias="RERANK_BACKEND")
-    rerank_timeout_sec: float = Field(default=1.5, alias="RERANK_TIMEOUT_SEC")
+    rerank_model: str = Field(default="gte-rerank-v2", alias="RERANK_MODEL")
+    rerank_base_url: str = Field(default="", alias="RERANK_BASE_URL")
+    rerank_api_key: str = Field(default="", alias="RERANK_API_KEY")
+    rerank_api_format: Literal["auto", "dashscope", "standard"] = Field(
+        default="auto", alias="RERANK_API_FORMAT"
+    )
+    rerank_timeout_sec: float = Field(default=1.5, gt=0.0, alias="RERANK_TIMEOUT_SEC")
+    rerank_max_retries: int = Field(default=1, ge=0, le=5, alias="RERANK_MAX_RETRIES")
 
     # RAG 护栏与上下文预算
     min_evidence_score: float = Field(default=0.32, alias="MIN_EVIDENCE_SCORE")
@@ -106,18 +121,28 @@ class Settings(BaseSettings):
     def _validate_supported_backends(self) -> Settings:
         emb = (self.embedding_backend or "").strip().lower()
         rr = (self.rerank_backend or "").strip().lower()
-        if emb != "local":
+        if emb not in {"local", "api"}:
             raise ValueError(
-                f"当前版本 EMBEDDING_BACKEND 仅支持 'local'（本地确定性向量编码），"
-                f"不支持 '{self.embedding_backend}'（禁止静默回退，请将其设为 'local'）。"
+                f"EMBEDDING_BACKEND 仅支持 'local' 或 'api'，"
+                f"不支持 '{self.embedding_backend}'（禁止静默回退）。"
             )
-        if rr != "local":
+        if rr not in {"local", "api"}:
             raise ValueError(
-                f"当前版本 RERANK_BACKEND 仅支持 'local'（本地跨交互重排 + 超时降级 RRF），"
-                f"不支持 '{self.rerank_backend}'（禁止静默回退，请将其设为 'local'）。"
+                f"RERANK_BACKEND 仅支持 'local' 或 'api'，"
+                f"不支持 '{self.rerank_backend}'（禁止静默回退）。"
             )
         self.embedding_backend = emb
         self.rerank_backend = rr
+        if emb == "api" and not self.effective_embedding_api_key():
+            raise ValueError(
+                "EMBEDDING_BACKEND='api' 缺少有效 API Key（请配置 EMBEDDING_API_KEY、"
+                "OPENAI_API_KEY 或 DASHSCOPE_API_KEY），禁止静默回退到 local。"
+            )
+        if rr == "api" and not self.effective_rerank_api_key():
+            raise ValueError(
+                "RERANK_BACKEND='api' 缺少有效 API Key（请配置 RERANK_API_KEY、"
+                "OPENAI_API_KEY 或 DASHSCOPE_API_KEY），禁止静默回退到 local。"
+            )
         return self
 
     def cors_origins_list(self) -> list[str]:
@@ -205,6 +230,35 @@ class Settings(BaseSettings):
         if self.dashscope_api_key.strip() and not self.openai_api_key.strip():
             return DASHSCOPE_COMPAT_BASE_URL
         return DASHSCOPE_COMPAT_BASE_URL
+
+    def effective_embedding_api_key(self) -> str:
+        """返回 Embedding API 生效密钥：优先 EMBEDDING_API_KEY，其次复用全局 LLM Key。"""
+        if self.embedding_api_key.strip():
+            return self.embedding_api_key.strip()
+        return self.effective_api_key()
+
+    def effective_embedding_base_url(self) -> str:
+        """返回 Embedding API 基地址：优先 EMBEDDING_BASE_URL，否则复用 OpenAI 兼容基地址。"""
+        if self.embedding_base_url.strip():
+            return self.embedding_base_url.strip()
+        return self.effective_base_url()
+
+    def effective_rerank_api_key(self) -> str:
+        """返回 Rerank API 生效密钥：优先 RERANK_API_KEY，其次复用全局 LLM Key。"""
+        if self.rerank_api_key.strip():
+            return self.rerank_api_key.strip()
+        return self.effective_api_key()
+
+    def effective_rerank_base_url(self) -> str:
+        """返回 Rerank API 地址：优先 RERANK_BASE_URL；百炼环境下默认指向 DashScope Text Rerank 端点。"""
+        if self.rerank_base_url.strip():
+            return self.rerank_base_url.strip()
+        base = self.effective_base_url().rstrip("/")
+        if "dashscope.aliyuncs.com" in base.lower() or (
+            self.dashscope_api_key.strip() and not self.openai_api_key.strip()
+        ):
+            return DASHSCOPE_RERANK_URL
+        return f"{base}/rerank"
 
     def is_live_ready(self) -> bool:
         """检查是否满足真实大模型调用条件。"""

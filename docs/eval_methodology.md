@@ -37,14 +37,19 @@
 2. **Baseline 2 (`hybrid_rrf`)**：启用跨页表格合并与 `BM25 + Dense + RRF (k=60)` 混合召回，不含重排与拒答门控（共 `114` 分块）。
 3. **Full System (`full`)**：完整链路，叠加查询改写、重排（含超时降级）、同父块多样性约束、拒答门控与 Citation 校验（共 `114` 分块）。
 
-### 2.3 核心指标定义（实现见 `eval/metrics.py`）
+### 2.3 核心指标定义（实现见 `src/opsagent/eval/metrics.py`）
 
-- **Context Recall@5**：Top-5 召回片段对参考答案关键依据/目标来源的覆盖率。
-- **Faithfulness（忠实度）**：回答陈述与已召回证据的一致程度；拒答场景下正确拒答计为完全忠实。
-- **Answer Relevancy**：回答对标准答案核心要点（错误码、模块、阈值、处置步骤）的覆盖度。
-- **Citation Precision**：回答中附带引用 ID 落在真实召回证据集合内的比例。
-- **Hallucination Rate ↓**：回答编造未出现在证据中的内容，或对 `unanswerable` 题目未触发拒答的样本占比（越低越好）。
-- **Refusal Accuracy / F1**：针对 `unanswerable` 与可回答题的二分类拒答准确率与 F1（区分误拒 `false_refusal` 与漏拒 `missed_refusal`）。
+- **分母口径约定（`aggregate_metrics`）**：
+  - **可回答题分母（`answerable=True`）**：`Context Recall@5`、`Answer Relevancy`、`Citation Precision` 在汇总指标中仅以可回答题集合为分母（全量 `replay` 为 `95` 题 = 35+30+30；分层抽样 `live` 为 `18` 题 = 6+6+6），避免不可回答题的拒答得分与检索/作答指标混算；在分题型明细 `by_category["unanswerable"]` 中，不可回答题若正确拒答记 `1.0`（且 `Citation Precision` 额外要求 `citations == []`），未拒答记 `0.0`。
+  - **全量题分母（`total_questions`）**：`Faithfulness`、`Hallucination Rate`、`Refusal Accuracy`、`Refusal Precision/Recall/F1` 与 `Latency P50/P95` 以全量题目为分母（全量 `replay` 为 `120` 题，分层抽样 `live` 为 `24` 题）。
+- **Context Recall@5 与 `expected_sources` 校验规则**：
+  - 取 Top-5 召回证据，校验 `source_hit`（证据 `source_file` 集合是否命中题目 `expected_sources` 中的任意一项；若 `expected_sources` 为空则默认 `1.0`）与 `kw_ratio`（`expected_keywords` 在证据 `section + excerpt` 中的命中率），按 `0.35 * source_hit + 0.65 * kw_ratio` 加权计算。
+  - 对跨页表格题（`requires_crosspage_table=True`），若 Top-5 证据中既无 `merged_crosspage=True` 也不包含 Markdown 表头分隔符，则乘以 `0.65` 惩罚系数以反映跨页表头丢失代价。
+- **Faithfulness（忠实度）**：回答中的技术实体/数值与实词在已引用证据正文中的覆盖率（`0.55 * tech_ratio + 0.45 * lex_ratio`）；不可回答题正确拒答记 `1.0`，强行编答记 `0.0`。
+- **Answer Relevancy**：回答对标准答案 `expected_keywords` 的覆盖度；跨页表格题若回答缺少结构化字段语义（`=` 或标准处置/推荐值/级别等标记），乘以 `0.72` 惩罚系数。
+- **Citation Precision 与 `expected_sources` 校验规则**：逐条检查回答附带的每个 `chunk_id` 是否存在于真实语料映射 `chunk_source_map` 中，且其对应的 `source_file` 属于当前题目的 `expected_sources` 集合（若 `expected_sources` 为空则仅校验 `chunk_id` 合法性），取合法且来源匹配的引用数占总引用数的比例。
+- **Hallucination Rate ↓**：不可回答题未触发拒答直接判定为幻觉；可回答题未拒答但 `Faithfulness < 0.70` 或 `Answer Relevancy < 0.35` 判定为幻觉/答非所问（越低越好）。
+- **Refusal Accuracy / F1**：以「应当拒答（`unanswerable`）」为正类的二分类准确率与 F1（区分误拒 `false_refusal` 与漏拒 `missed_refusal`）。
 
 ### 2.4 实测汇总对比
 
@@ -53,9 +58,9 @@
 | `live` (24 题 = 4 类×6 题, `qwen-plus`) | Baseline 1: Naive Dense | 81.97% | 42.04% | 80.09% | 90.28% | 91.67% | 0.00% | 3366.01ms |
 | `live` (24 题 = 4 类×6 题, `qwen-plus`) | Baseline 2: Hybrid RRF | 100.00% | 51.74% | 90.57% | 94.44% | 45.83% | 0.00% | 3412.69ms |
 | `live` (24 题 = 4 类×6 题, `qwen-plus`) | **Full System** | **99.10%** | **79.05%** | **92.13%** | 92.59% | **16.67%** | **100.00%** | 3402.61ms |
-| `replay` (120 题全量: 35/30/30/25) | Baseline 1: Naive Dense | 81.79% | 53.15% | 52.20% | 76.32% | 70.83% | 0.00% | 0.63ms |
-| `replay` (120 题全量: 35/30/30/25) | Baseline 2: Hybrid RRF | 99.66% | 69.15% | 93.21% | 86.67% | 26.67% | 0.00% | 1.30ms |
-| `replay` (120 题全量: 35/30/30/25) | **Full System** | **97.58%** | **90.39%** | **93.74%** | 81.93% | **5.00%** | **100.00%** | 4.03ms |
+| `replay` (120 题全量: 35/30/30/25) | Baseline 1: Naive Dense | 81.79% | 53.15% | 52.20% | 76.32% | 70.83% | 0.00% | 0.84ms |
+| `replay` (120 题全量: 35/30/30/25) | Baseline 2: Hybrid RRF | 99.66% | 69.15% | 93.21% | 86.67% | 26.67% | 0.00% | 1.67ms |
+| `replay` (120 题全量: 35/30/30/25) | **Full System** | **97.58%** | **90.39%** | **93.74%** | 81.93% | **5.00%** | **100.00%** | 4.04ms |
 
 ---
 

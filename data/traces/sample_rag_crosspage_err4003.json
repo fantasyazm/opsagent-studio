@@ -1,0 +1,159 @@
+{
+  "trace_id": "sample_rag_crosspage_err4003",
+  "spans": [
+    {
+      "trace_id": "sample_rag_crosspage_err4003",
+      "span_id": "sp_rag_root01",
+      "parent_id": null,
+      "name": "rag_query_stream",
+      "component": "rag_pipeline",
+      "start_time": "2026-12-29T06:00:00.000000+00:00",
+      "end_time": "2026-12-29T06:00:00.018400+00:00",
+      "latency_ms": 18.4,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "status": "ok",
+      "error_type": null,
+      "attributes": {
+        "variant": "full",
+        "mode": "replay",
+        "query": "错误码 ERR-4003 属于哪个模块、级别是什么、重试策略与标准处置动作是什么？"
+      }
+    },
+    {
+      "trace_id": "sample_rag_crosspage_err4003",
+      "span_id": "sp_rag_intent02",
+      "parent_id": "sp_rag_root01",
+      "name": "intent_and_rewrite",
+      "component": "guardrails",
+      "start_time": "2026-12-29T06:00:00.000400+00:00",
+      "end_time": "2026-12-29T06:00:00.001200+00:00",
+      "latency_ms": 0.8,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "status": "ok",
+      "error_type": null,
+      "attributes": {
+        "intent": "table_spec",
+        "rewritten_query": "错误码 ERR-4003 所属模块 级别 重试策略 标准处置动作",
+        "history_dropped_turns": 0
+      }
+    },
+    {
+      "trace_id": "sample_rag_crosspage_err4003",
+      "span_id": "sp_rag_ret03",
+      "parent_id": "sp_rag_root01",
+      "name": "retrieval",
+      "component": "retriever",
+      "start_time": "2026-12-29T06:00:00.001400+00:00",
+      "end_time": "2026-12-29T06:00:00.005600+00:00",
+      "latency_ms": 4.2,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "status": "ok",
+      "error_type": null,
+      "attributes": {
+        "variant": "full",
+        "candidate_count": 12,
+        "returned_count": 5,
+        "top_sources": [
+          "runbooks_pdf/01_microservice_error_codes.pdf",
+          "runbooks_md/05_postmortem_payment_timeout_cascade.md"
+        ]
+      }
+    },
+    {
+      "trace_id": "sample_rag_crosspage_err4003",
+      "span_id": "sp_rag_rr04",
+      "parent_id": "sp_rag_ret03",
+      "name": "rerank",
+      "component": "retriever",
+      "start_time": "2026-12-29T06:00:00.005800+00:00",
+      "end_time": "2026-12-29T06:00:00.011200+00:00",
+      "latency_ms": 5.4,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "status": "ok",
+      "error_type": null,
+      "attributes": {
+        "returned_count": 5,
+        "degraded": false
+      }
+    },
+    {
+      "trace_id": "sample_rag_crosspage_err4003",
+      "span_id": "sp_rag_ref05",
+      "parent_id": "sp_rag_root01",
+      "name": "refusal_gate",
+      "component": "guardrails",
+      "start_time": "2026-12-29T06:00:00.011400+00:00",
+      "end_time": "2026-12-29T06:00:00.012100+00:00",
+      "latency_ms": 0.7,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "status": "ok",
+      "error_type": null,
+      "attributes": {
+        "refused": false
+      }
+    },
+    {
+      "trace_id": "sample_rag_crosspage_err4003",
+      "span_id": "sp_rag_gen06",
+      "parent_id": "sp_rag_root01",
+      "name": "generate_answer",
+      "component": "llm",
+      "start_time": "2026-12-29T06:00:00.012300+00:00",
+      "end_time": "2026-12-29T06:00:00.016800+00:00",
+      "latency_ms": 4.5,
+      "tokens_in": 412,
+      "tokens_out": 128,
+      "status": "ok",
+      "error_type": null,
+      "attributes": {
+        "model": "deterministic-replay"
+      }
+    },
+    {
+      "trace_id": "sample_rag_crosspage_err4003",
+      "span_id": "sp_rag_cit07",
+      "parent_id": "sp_rag_root01",
+      "name": "citation_validation",
+      "component": "guardrails",
+      "start_time": "2026-12-29T06:00:00.017000+00:00",
+      "end_time": "2026-12-29T06:00:00.018000+00:00",
+      "latency_ms": 1.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "status": "ok",
+      "error_type": null,
+      "attributes": {
+        "repaired": false,
+        "invalid_count": 0,
+        "citations": [
+          "01_microservice_error_codes_tbl0_r12_sample"
+        ],
+        "evidence_snippets": [
+          {
+            "chunk_id": "01_microservice_error_codes_tbl0_r12_sample",
+            "source_file": "runbooks_pdf/01_microservice_error_codes.pdf",
+            "page_start": 1,
+            "page_end": 2,
+            "section": "表 1-1 微服务全局错误码与标准处置对照表",
+            "rerank_score": 0.962,
+            "excerpt": "| ERR-4003 | payment-gateway | P0 | 熔断转异步 | 下游银行通道 P99 超 4000ms 且错误率超 25% | 触发舱壁熔断并转入支付结果异步对账补偿队列 |"
+          },
+          {
+            "chunk_id": "05_postmortem_payment_timeout_s1_sample",
+            "source_file": "runbooks_md/05_postmortem_payment_timeout_cascade.md",
+            "page_start": 1,
+            "page_end": 1,
+            "section": "支付超时级联故障复盘 / 熔断与异步对账止血策略",
+            "rerank_score": 0.745,
+            "excerpt": "将超时未知态订单标记为 PAYING_PENDING，严禁重复扣款，按 10s/30s/120s/300s 阶梯反查对账。"
+          }
+        ]
+      }
+    }
+  ]
+}

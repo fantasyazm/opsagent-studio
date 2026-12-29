@@ -17,8 +17,33 @@
     ragEvidence: [],
     approvalFilter: "",
     traces: [],
+    traceStatusFilter: "",
+    traceSearchQuery: "",
+    activeTraceId: null,
     activeTraceDetail: null,
+    traceActiveStep: 0,
+    tracePlayTimer: null,
   };
+
+  const SAFE_COMP_CLASSES = new Set(["langgraph", "rag_pipeline", "mcp_tool", "retriever", "guardrails", "llm"]);
+  const SAFE_STATUS_CLASSES = new Set(["ok", "error", "degraded", "interrupted"]);
+
+  function safeCompClass(component) {
+    const clean = String(component || "").toLowerCase().trim();
+    return SAFE_COMP_CLASSES.has(clean) ? `comp-${clean}` : "comp-langgraph";
+  }
+
+  function safeStatusClass(status) {
+    const clean = String(status || "").toLowerCase().trim();
+    return SAFE_STATUS_CLASSES.has(clean) && clean !== "ok" ? `span-status-${clean}` : "";
+  }
+
+  function traceStatusBadgeClass(status) {
+    if (status === "ok") return "badge-success";
+    if (status === "interrupted") return "badge-warn";
+    if (status === "degraded") return "badge-warn";
+    return "badge-danger";
+  }
 
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -75,7 +100,10 @@
     });
     if (tabId === "eval") {
       loadEvalReports();
-      loadTracesList();
+    } else if (tabId === "traces") {
+      loadTracesList(state.activeTraceId);
+    } else {
+      stopTracePlayback();
     }
   }
 
@@ -242,6 +270,9 @@
     $("#btnHitlReplay").classList.add("hidden");
     $("#btnHitlApprove").disabled = false;
     $("#btnHitlReject").disabled = false;
+    $("#hitlOperator").disabled = false;
+    $("#hitlComment").disabled = false;
+    updateHitlBanner("PENDING");
     $("#agentReportCard").classList.add("hidden");
     $("#btnSideJumpTrace").classList.add("hidden");
   }
@@ -300,10 +331,48 @@
     return "badge-warn";
   }
 
-  function showHitlCard(payload) {
+  function updateHitlBanner(statusText) {
+    const card = $("#hitlCard");
+    const badge = $("#hitlBannerBadge");
+    const text = $("#hitlBannerText");
+    card.classList.remove("status-pending", "status-executed", "status-rejected", "status-approved");
+
+    if (statusText === "EXECUTED") {
+      card.classList.add("status-executed");
+      if (badge) {
+        badge.className = "badge badge-success";
+        badge.textContent = "HITL EXECUTED";
+      }
+      if (text) text.textContent = "审批已通过 · 高危变更已恢复执行完成";
+    } else if (statusText === "REJECTED") {
+      card.classList.add("status-rejected");
+      if (badge) {
+        badge.className = "badge badge-danger";
+        badge.textContent = "HITL REJECTED";
+      }
+      if (text) text.textContent = "审批已拒绝 · 高危变更已安全中止";
+    } else if (statusText === "APPROVED") {
+      card.classList.add("status-approved");
+      if (badge) {
+        badge.className = "badge badge-info";
+        badge.textContent = "HITL APPROVED";
+      }
+      if (text) text.textContent = "审批已批准 · 正在恢复线程执行";
+    } else {
+      card.classList.add("status-pending");
+      if (badge) {
+        badge.className = "badge badge-warn";
+        badge.textContent = "HITL INTERRUPT";
+      }
+      if (text) text.textContent = "高危变更已挂起 · 等待人工审批确认";
+    }
+  }
+
+  function showHitlCard(payload, options = {}) {
     state.currentHitl = payload;
     const statusText = payload.status || "PENDING";
     $("#hitlCard").classList.remove("hidden");
+    updateHitlBanner(statusText);
     $("#hitlApprovalId").textContent = `approval_id: ${payload.approval_id}`;
     $("#hitlDetails").innerHTML = `
       <div class="hitl-kv"><strong>高危动作 (ACTION)</strong><code>${esc(payload.action)}</code></div>
@@ -315,14 +384,22 @@
     `;
     if (statusText === "EXECUTED") {
       setStepState("approval_gate", "done");
+      if (options.syncStreamStatus !== false) {
+        $("#agentStreamStatus").textContent = "审批已通过并恢复执行 · status=EXECUTED";
+      }
     } else if (statusText === "REJECTED") {
       setStepState("approval_gate", "blocked");
+      if (options.syncStreamStatus !== false) {
+        $("#agentStreamStatus").textContent = "审批已拒绝，高危变更已安全中止 · status=REJECTED";
+      }
     } else {
       setStepState("approval_gate", "interrupted");
     }
     const isPending = statusText === "PENDING";
     $("#btnHitlApprove").disabled = !isPending;
     $("#btnHitlReject").disabled = !isPending;
+    $("#hitlOperator").disabled = !isPending;
+    $("#hitlComment").disabled = !isPending;
     $("#btnHitlReplay").classList.toggle("hidden", statusText !== "EXECUTED");
   }
 
@@ -480,11 +557,14 @@
 
       if (data.approval_status) {
         state.currentHitl = { ...hitl, status: data.approval_status };
+        updateHitlBanner(data.approval_status);
         const badgeEl = $("#hitlStatusBadge");
         if (badgeEl) {
           badgeEl.className = `badge ${hitlStatusBadgeClass(data.approval_status)}`;
           badgeEl.textContent = data.approval_status;
         }
+        $("#hitlOperator").disabled = true;
+        $("#hitlComment").disabled = true;
       }
 
       if (data.approval_status === "EXECUTED") {
@@ -492,6 +572,9 @@
         setStepState("finalize", "done");
         $("#btnHitlReplay").classList.remove("hidden");
         $("#btnHitlReplay").disabled = false;
+        $("#agentStreamStatus").textContent = data.idempotent_replay
+          ? `幂等防重保护生效 · status=EXECUTED（execution_count=${data.execution_count ?? 1}）`
+          : `审批已通过并恢复执行 · status=EXECUTED（execution_count=${data.execution_count ?? 1}）`;
         toast(
           data.idempotent_replay
             ? "幂等校验生效：已执行审批单绝不二次执行！"
@@ -501,6 +584,7 @@
       } else {
         setStepState("approval_gate", "blocked");
         setStepState("finalize", "done");
+        $("#agentStreamStatus").textContent = "审批已拒绝，高危变更已安全中止 · status=REJECTED";
         toast("审批已拒绝，高危变更安全中止。", "info");
       }
 
@@ -946,37 +1030,212 @@
     }
   }
 
-  /* ===== Trace 瀑布图 ===== */
-  async function loadTracesList(preferTraceId = null) {
-    try {
-      const res = await fetch("/api/v1/traces?limit=40");
-      const data = await res.json();
-      state.traces = data.items || [];
-      const sel = $("#traceSelect");
-      sel.innerHTML = "";
-      if (!state.traces.length) {
-        sel.innerHTML = '<option value="">暂无 Trace 记录</option>';
+  /* =========================================================
+   * TAB 4: Trace 回放面板（节点时间线、耗时条、工具 I/O、引用来源片段）
+   * ========================================================= */
+  function stopTracePlayback() {
+    if (state.tracePlayTimer !== null) {
+      clearInterval(state.tracePlayTimer);
+      state.tracePlayTimer = null;
+    }
+    const playBtn = $("#btnTracePlay");
+    if (playBtn) playBtn.textContent = "▶ 播放";
+  }
+
+  function updateTraceStepHighlight(stepIdx) {
+    const detail = state.activeTraceDetail;
+    const spans = (detail && detail.spans) || [];
+    if (!spans.length) {
+      $("#traceStepCounter").textContent = "Step 0 / 0";
+      return;
+    }
+    const clamped = Math.max(0, Math.min(spans.length - 1, stepIdx));
+    state.traceActiveStep = clamped;
+    $("#traceStepCounter").textContent = `Step ${clamped + 1} / ${spans.length}`;
+
+    const rows = $$("#traceWaterfall .span-row");
+    rows.forEach((row, idx) => {
+      row.classList.toggle("active", idx === clamped);
+      row.classList.toggle("replayed", idx < clamped);
+    });
+    if (rows[clamped]) {
+      rows[clamped].scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    renderSpanInspector(spans[clamped]);
+  }
+
+  function toggleTracePlayback() {
+    const detail = state.activeTraceDetail;
+    const spans = (detail && detail.spans) || [];
+    if (!spans.length) return;
+    if (state.tracePlayTimer !== null) {
+      stopTracePlayback();
+      return;
+    }
+    if (state.traceActiveStep >= spans.length - 1) {
+      updateTraceStepHighlight(0);
+    }
+    $("#btnTracePlay").textContent = "⏸ 暂停";
+    state.tracePlayTimer = setInterval(() => {
+      const curSpans = (state.activeTraceDetail && state.activeTraceDetail.spans) || [];
+      if (state.traceActiveStep >= curSpans.length - 1) {
+        stopTracePlayback();
         return;
       }
-      state.traces.forEach((tr) => {
-        const opt = document.createElement("option");
-        opt.value = tr.trace_id;
-        opt.textContent = `${tr.trace_id} · ${tr.root_name} · ${tr.status} · ${tr.total_latency_ms}ms (${tr.span_count} spans)`;
-        sel.appendChild(opt);
+      updateTraceStepHighlight(state.traceActiveStep + 1);
+    }, 850);
+  }
+
+  function renderTraceList() {
+    const box = $("#traceList");
+    const items = state.traces || [];
+    $("#traceListCount").textContent = `${items.length} 条`;
+    if (!items.length) {
+      box.innerHTML = '<div class="empty-state">当前筛选条件下暂无 Trace 记录。</div>';
+      return;
+    }
+    box.innerHTML = "";
+    items.forEach((tr) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = `trace-list-item ${tr.trace_id === state.activeTraceId ? "active" : ""}`;
+      card.innerHTML = `
+        <div class="trace-list-top">
+          <span class="trace-list-id" title="${esc(tr.trace_id)}">${esc(tr.trace_id)}</span>
+          <span class="badge ${traceStatusBadgeClass(tr.status)}">${esc(tr.status)}</span>
+        </div>
+        <div class="trace-list-name">${esc(tr.root_name)}</div>
+        <div class="trace-list-meta">
+          <span>${esc(tr.mode || "replay")}</span>
+          <span>${Number(tr.total_latency_ms || 0).toFixed(1)}ms</span>
+          <span>${Number(tr.span_count || 0)} spans</span>
+          <span>${Number(tr.tool_count || 0)} tools</span>
+          <span>${Number(tr.citation_count || 0)} cits</span>
+        </div>
+      `;
+      card.addEventListener("click", () => {
+        stopTracePlayback();
+        loadTraceDetail(tr.trace_id);
       });
+      box.appendChild(card);
+    });
+  }
+
+  async function loadTracesList(preferTraceId = null) {
+    try {
+      const params = new URLSearchParams({ limit: "60" });
+      if (state.traceStatusFilter) params.set("status", state.traceStatusFilter);
+      if (state.traceSearchQuery) params.set("q", state.traceSearchQuery);
+
+      const res = await fetch(`/api/v1/traces?${params.toString()}`);
+      const data = await res.json();
+      state.traces = data.items || [];
+
+      if (!state.traces.length) {
+        state.activeTraceId = null;
+        state.activeTraceDetail = null;
+        renderTraceList();
+        $("#traceSummaryBar").innerHTML = "";
+        $("#traceWaterfall").innerHTML = '<div class="empty-state">暂无匹配的 Trace 记录。</div>';
+        $("#traceInspector").innerHTML = '<div class="empty-state">选择左侧 Trace 后查看 Span 详情。</div>';
+        $("#traceToolSummaryList").innerHTML = '<div class="empty-state">暂无工具调用摘要。</div>';
+        $("#traceEvidenceList").innerHTML = '<div class="empty-state">暂无引用来源片段。</div>';
+        $("#traceToolCount").textContent = "0 次工具调用";
+        $("#traceEvidenceCount").textContent = "0 条来源片段";
+        $("#traceStepCounter").textContent = "Step 0 / 0";
+        return;
+      }
+
       const chosen =
         preferTraceId && state.traces.some((t) => t.trace_id === preferTraceId)
           ? preferTraceId
           : state.traces[0].trace_id;
-      sel.value = chosen;
+      state.activeTraceId = chosen;
+      renderTraceList();
       await loadTraceDetail(chosen);
     } catch (err) {
       toast(`加载 Trace 列表失败: ${err.message}`, "error");
     }
   }
 
+  function renderTraceToolSummaries(toolCalls) {
+    const box = $("#traceToolSummaryList");
+    const list = toolCalls || [];
+    $("#traceToolCount").textContent = `${list.length} 次工具调用`;
+    if (!list.length) {
+      box.innerHTML = '<div class="empty-state">该 Trace 无 MCP 工具调用记录。</div>';
+      return;
+    }
+    box.innerHTML = "";
+    list.forEach((tc) => {
+      const badgeHtml = tc.blocked
+        ? '<span class="badge badge-danger">BLOCKED</span>'
+        : tc.status === "ok"
+        ? '<span class="badge badge-success">OK</span>'
+        : `<span class="badge badge-warn">${esc(tc.status)}</span>`;
+      const item = document.createElement("div");
+      item.className = `trace-artifact-card ${tc.blocked ? "is-blocked" : ""}`;
+      item.innerHTML = `
+        <div class="trace-artifact-head">
+          <div class="badge-group">
+            <span class="tool-name">${esc(tc.tool_name)}</span>
+            <span class="mono-tag">${esc(tc.server)}</span>
+          </div>
+          <div class="badge-group">
+            ${badgeHtml}
+            <span class="muted-text">+${Number(tc.offset_ms || 0).toFixed(1)}ms · ${Number(tc.latency_ms || 0).toFixed(1)}ms</span>
+          </div>
+        </div>
+        <div class="trace-io-block">
+          <div class="trace-io-label">输入摘要 (Input)</div>
+          <pre class="code-block">${esc(tc.input_summary || "{}")}</pre>
+        </div>
+        <div class="trace-io-block">
+          <div class="trace-io-label">输出摘要 (Output)</div>
+          <div class="trace-output-text">${esc(tc.output_summary || "")}</div>
+        </div>
+      `;
+      box.appendChild(item);
+    });
+  }
+
+  function renderTraceEvidenceSnippets(snippets) {
+    const box = $("#traceEvidenceList");
+    const list = snippets || [];
+    $("#traceEvidenceCount").textContent = `${list.length} 条来源片段`;
+    if (!list.length) {
+      box.innerHTML = '<div class="empty-state">该 Trace 无知识库引用来源片段。</div>';
+      return;
+    }
+    box.innerHTML = "";
+    list.forEach((sn) => {
+      const pageRange =
+        sn.page_start === sn.page_end ? `P${sn.page_start}` : `P${sn.page_start}-P${sn.page_end}`;
+      const card = document.createElement("div");
+      card.className = `trace-artifact-card ${sn.cited ? "is-cited" : ""}`;
+      card.innerHTML = `
+        <div class="trace-artifact-head">
+          <span class="evidence-src">${esc(sn.source_file)} · ${esc(pageRange)}</span>
+          <div class="badge-group">
+            ${sn.cited ? '<span class="badge badge-success">已引用</span>' : '<span class="badge badge-info">召回参考</span>'}
+            <span class="mono-tag">score=${Number(sn.score || 0).toFixed(3)}</span>
+          </div>
+        </div>
+        <div class="trace-snippet-meta">
+          <span class="mono-tag">${esc(sn.chunk_id)}</span>
+          <span class="muted-text">${esc(sn.section || "正文")}</span>
+        </div>
+        <div class="trace-snippet-excerpt">${esc(sn.excerpt || "")}</div>
+      `;
+      box.appendChild(card);
+    });
+  }
+
   async function loadTraceDetail(traceId) {
     if (!traceId) return;
+    stopTracePlayback();
+    state.activeTraceId = traceId;
+    renderTraceList();
     try {
       const res = await fetch(`/api/v1/traces/${encodeURIComponent(traceId)}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -985,40 +1244,43 @@
 
       $("#traceSummaryBar").innerHTML = `
         <span class="badge badge-info">Trace ID: ${esc(detail.trace_id)}</span>
-        <span class="mono-tag">Spans: ${detail.span_count}</span>
-        <span class="mono-tag">总跨度: ${detail.total_duration_ms}ms</span>
-        <span class="mono-tag">Tokens In/Out: ${detail.tokens_in} / ${detail.tokens_out}</span>
+        <span class="badge ${traceStatusBadgeClass(detail.status)}">${esc(detail.status || "ok")}</span>
+        <span class="mono-tag">Mode: ${esc(detail.mode || "replay")}</span>
+        <span class="mono-tag">Spans: ${Number(detail.span_count || 0)}</span>
+        <span class="mono-tag">总跨度: ${Number(detail.total_duration_ms || 0).toFixed(2)}ms</span>
+        <span class="mono-tag">Tokens In/Out: ${Number(detail.tokens_in || 0)} / ${Number(detail.tokens_out || 0)}</span>
       `;
 
       const box = $("#traceWaterfall");
       box.innerHTML = "";
-      const totalMs = Math.max(detail.total_duration_ms || 1, 1);
+      const spans = detail.spans || [];
+      const totalMs = Math.max(Number(detail.total_duration_ms || 1), 1);
 
-      (detail.spans || []).forEach((sp, idx) => {
-        const leftPct = Math.min(96, Math.max(0, ((sp.offset_ms || 0) / totalMs) * 100));
-        const widthPct = Math.min(100 - leftPct, Math.max(1.8, ((sp.latency_ms || 0.2) / totalMs) * 100));
-        const statusCls = sp.status && sp.status !== "ok" ? `span-status-${sp.status}` : "";
+      spans.forEach((sp, idx) => {
+        const leftPct = Math.min(96, Math.max(0, ((Number(sp.offset_ms || 0)) / totalMs) * 100));
+        const widthPct = Math.min(100 - leftPct, Math.max(2.0, ((Number(sp.latency_ms || 0.2)) / totalMs) * 100));
+        const depth = Math.min(6, Math.max(0, Number(sp.depth || 0)));
+        const indentPrefix = depth > 0 ? `${"  ".repeat(depth - 1)}└ ` : "";
 
         const row = document.createElement("div");
         row.className = `span-row ${idx === 0 ? "active" : ""}`;
         row.innerHTML = `
-          <span class="span-name" title="${esc(sp.name)}">${sp.parent_id ? "└ " : ""}${esc(sp.name)}</span>
+          <span class="span-name" title="${esc(sp.name)}">${esc(indentPrefix)}${esc(sp.name)}</span>
           <div class="span-track">
-            <div class="span-bar comp-${esc(sp.component)} ${statusCls}" style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;"></div>
+            <div class="span-bar ${safeCompClass(sp.component)} ${safeStatusClass(sp.status)}" style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;"></div>
           </div>
           <span class="span-ms">${Number(sp.latency_ms || 0).toFixed(1)}ms</span>
         `;
         row.addEventListener("click", () => {
-          $$("#traceWaterfall .span-row").forEach((r) => r.classList.remove("active"));
-          row.classList.add("active");
-          renderSpanInspector(sp);
+          stopTracePlayback();
+          updateTraceStepHighlight(idx);
         });
         box.appendChild(row);
       });
 
-      if ((detail.spans || []).length > 0) {
-        renderSpanInspector(detail.spans[0]);
-      }
+      renderTraceToolSummaries(detail.tool_calls || []);
+      renderTraceEvidenceSnippets(detail.evidence_snippets || []);
+      updateTraceStepHighlight(0);
     } catch (err) {
       toast(`加载 Trace 详情失败: ${err.message}`, "error");
     }
@@ -1028,25 +1290,24 @@
     $("#traceInspector").innerHTML = `
       <div class="card-title" style="margin-bottom:8px;">
         <span>${esc(sp.name)}</span>
-        <span class="badge ${sp.status === "ok" ? "badge-success" : sp.status === "interrupted" ? "badge-warn" : "badge-danger"}">${esc(sp.status)}</span>
+        <span class="badge ${traceStatusBadgeClass(sp.status)}">${esc(sp.status)}</span>
       </div>
       <div class="kv-list" style="margin-bottom:10px;">
         <div class="kv-row"><span>Span ID</span><code>${esc(sp.span_id)}</code></div>
         <div class="kv-row"><span>Component</span><code>${esc(sp.component)}</code></div>
-        <div class="kv-row"><span>Offset / Latency</span><code>+${sp.offset_ms ?? 0}ms / ${sp.latency_ms}ms</code></div>
-        <div class="kv-row"><span>Tokens In / Out</span><code>${sp.tokens_in} / ${sp.tokens_out}</code></div>
+        <div class="kv-row"><span>Offset / Latency</span><code>+${Number(sp.offset_ms ?? 0).toFixed(2)}ms / ${Number(sp.latency_ms ?? 0).toFixed(2)}ms</code></div>
+        <div class="kv-row"><span>Tokens In / Out</span><code>${Number(sp.tokens_in || 0)} / ${Number(sp.tokens_out || 0)}</code></div>
         ${sp.error_type ? `<div class="kv-row"><span>Error Type</span><code>${esc(sp.error_type)}</code></div>` : ""}
       </div>
-      <div class="muted-text" style="margin-bottom:4px;">Attributes</div>
+      <div class="muted-text" style="margin-bottom:4px;">脱敏属性 Attributes</div>
       <pre class="code-block">${esc(JSON.stringify(sp.attributes || {}, null, 2))}</pre>
     `;
   }
 
   function jumpToTrace(traceId) {
     if (!traceId) return;
-    switchTab("eval");
-    loadTracesList(traceId);
-    $("#traceWaterfall").scrollIntoView({ behavior: "smooth", block: "center" });
+    state.activeTraceId = traceId;
+    switchTab("traces");
   }
 
   /* ===== 事件绑定与初始化 ===== */
@@ -1085,10 +1346,34 @@
 
     $("#btnReloadEval").addEventListener("click", () => {
       loadEvalReports();
-      loadTracesList();
     });
-    $("#btnRefreshTraces").addEventListener("click", () => loadTracesList($("#traceSelect").value));
-    $("#traceSelect").addEventListener("change", (e) => loadTraceDetail(e.target.value));
+    $("#btnOpenTracesTab").addEventListener("click", () => switchTab("traces"));
+    $("#btnRefreshTraces").addEventListener("click", () => loadTracesList(state.activeTraceId));
+    $("#traceSearchInput").addEventListener("input", (e) => {
+      state.traceSearchQuery = (e.target.value || "").trim();
+      loadTracesList(state.activeTraceId);
+    });
+    $$("#traceStatusFilters .pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        $$("#traceStatusFilters .pill").forEach((p) => p.classList.remove("active"));
+        pill.classList.add("active");
+        state.traceStatusFilter = pill.dataset.status || "";
+        loadTracesList(state.activeTraceId);
+      });
+    });
+    $("#btnTracePlay").addEventListener("click", toggleTracePlayback);
+    $("#btnTracePrev").addEventListener("click", () => {
+      stopTracePlayback();
+      updateTraceStepHighlight(state.traceActiveStep - 1);
+    });
+    $("#btnTraceNext").addEventListener("click", () => {
+      stopTracePlayback();
+      updateTraceStepHighlight(state.traceActiveStep + 1);
+    });
+    $("#btnTraceReset").addEventListener("click", () => {
+      stopTracePlayback();
+      updateTraceStepHighlight(0);
+    });
   }
 
   async function bootstrap() {

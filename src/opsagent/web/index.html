@@ -34,7 +34,10 @@
           <span class="tab-index">02</span> 混合检索 RAG 溯源
         </button>
         <button class="nav-tab" data-tab="eval" role="tab" aria-selected="false">
-          <span class="tab-index">03</span> 评测总览与 Trace 瀑布图
+          <span class="tab-index">03</span> 评测总览
+        </button>
+        <button class="nav-tab" data-tab="traces" role="tab" aria-selected="false">
+          <span class="tab-index">04</span> Trace 回放
         </button>
       </nav>
 
@@ -113,11 +116,11 @@
             </div>
 
             <!-- HITL 人工审批挂起确认卡片 -->
-            <div class="card hitl-card hidden" id="hitlCard">
+            <div class="card hitl-card status-pending hidden" id="hitlCard">
               <div class="card-header">
-                <div class="card-title hitl-title">
-                  <span class="badge badge-warn">HITL INTERRUPT</span>
-                  高危变更已挂起 · 等待人工审批确认
+                <div class="card-title hitl-title" id="hitlBannerTitle">
+                  <span class="badge badge-warn" id="hitlBannerBadge">HITL INTERRUPT</span>
+                  <span id="hitlBannerText">高危变更已挂起 · 等待人工审批确认</span>
                 </div>
                 <span class="mono-tag" id="hitlApprovalId"></span>
               </div>
@@ -147,7 +150,7 @@
             <div class="card hidden" id="agentReportCard">
               <div class="card-header">
                 <div class="card-title">最终根因定位与处置建议</div>
-                <button class="btn btn-ghost btn-sm" id="btnJumpAgentTrace">查看 Trace 瀑布图 →</button>
+                <button class="btn btn-ghost btn-sm" id="btnJumpAgentTrace">查看 Trace 回放 →</button>
               </div>
               <div id="agentReportBody"></div>
             </div>
@@ -166,7 +169,7 @@
                 <div class="kv-row"><span>推理步数</span><code id="ctxSteps">0</code></div>
                 <div class="kv-row"><span>Token 消耗</span><code id="ctxTokens">0</code></div>
               </div>
-              <button class="btn btn-ghost btn-block hidden" id="btnSideJumpTrace">打开本次 Trace 瀑布图</button>
+              <button class="btn btn-ghost btn-block hidden" id="btnSideJumpTrace">打开本次 Trace 回放</button>
             </div>
 
             <div class="card side-card approvals-panel">
@@ -243,7 +246,7 @@
           <div class="card rag-answer-card">
             <div class="card-header">
               <div class="card-title">结构化问答结果（点击高亮 Citation 可定位证据）</div>
-              <button class="btn btn-ghost btn-sm hidden" id="btnJumpRagTrace">查看 Trace 瀑布图 →</button>
+              <button class="btn btn-ghost btn-sm hidden" id="btnJumpRagTrace">查看 Trace 回放 →</button>
             </div>
             <div class="answer-content" id="ragAnswerBody">
               <div class="empty-state">选择上方一键演示场景或输入问题，系统将通过 SSE 依次推送意图路由、召回、重排、流式生成与 Citation 溯源证据。</div>
@@ -263,7 +266,7 @@
         </div>
       </section>
 
-      <!-- ==================== TAB 3: Eval & Trace ==================== -->
+      <!-- ==================== TAB 3: Eval Overview ==================== -->
       <section class="tab-panel" id="panel-eval" role="tabpanel">
         <!-- REPLAY 离线确定性基准 -->
         <div class="section-banner banner-replay">
@@ -271,7 +274,10 @@
             <span class="badge badge-info">REPLAY 离线确定性基准</span>
             <span class="banner-desc">全量 120 题 RAG 3 组消融 + 54 题 Multi-Agent 架构对比（零外部 API 波动，100% 可复现）</span>
           </div>
-          <button class="btn btn-ghost btn-sm" id="btnReloadEval">刷新评测与 Trace</button>
+          <div class="badge-group">
+            <button class="btn btn-ghost btn-sm" id="btnReloadEval">刷新评测报告</button>
+            <button class="btn btn-ghost btn-sm" id="btnOpenTracesTab">前往 Trace 回放 →</button>
+          </div>
         </div>
         <div class="eval-grid" id="evalReplayGrid">
           <div class="card"><div class="empty-state">正在加载 Replay 评测报告...</div></div>
@@ -287,23 +293,86 @@
         <div class="eval-grid" id="evalLiveGrid">
           <div class="card"><div class="empty-state">正在检测 Live 真实大模型评测报告...</div></div>
         </div>
+      </section>
 
-        <!-- 全链路 Trace 瀑布图检视器 -->
-        <div class="card trace-viewer-card">
-          <div class="card-header">
-            <div class="card-title">全链路 Trace 瀑布图检视器（JSONL 可观测 Span）</div>
-            <div class="trace-toolbar">
-              <select id="traceSelect" aria-label="选择 Trace ID"></select>
-              <button class="btn btn-ghost btn-sm" id="btnRefreshTraces">刷新列表</button>
-            </div>
+      <!-- ==================== TAB 4: Trace Replay ==================== -->
+      <section class="tab-panel" id="panel-traces" role="tabpanel">
+        <div class="section-banner banner-replay">
+          <div>
+            <span class="badge badge-purple">TRACE REPLAY · 只读可观测回放</span>
+            <span class="banner-desc">读取 <code>data/traces/</code> 下的脱敏 JSON/JSONL 轨迹，支持节点时间线步进回放、耗时条对比、工具 I/O 摘要与引用来源片段核验</span>
           </div>
-          <div class="trace-summary-bar" id="traceSummaryBar"></div>
-          <div class="trace-grid">
-            <div class="trace-waterfall" id="traceWaterfall">
-              <div class="empty-state">暂无 Trace 数据，运行一次排障或 RAG 问答后将自动落盘。</div>
+          <button class="btn btn-ghost btn-sm" id="btnRefreshTraces">刷新轨迹列表</button>
+        </div>
+
+        <div class="trace-layout">
+          <!-- 左侧 Trace 列表与筛选 -->
+          <aside class="card trace-sidebar">
+            <div class="card-header">
+              <div class="card-title">Trace 记录清单</div>
+              <span class="muted-text" id="traceListCount">0 条</span>
             </div>
-            <div class="trace-inspector" id="traceInspector">
-              <div class="empty-state">点击左侧任意 Span 瀑布条查看详细属性、耗时与 Token 统计。</div>
+            <div class="trace-filter-bar">
+              <input type="text" id="traceSearchInput" placeholder="搜索 Trace ID / 节点名称..." aria-label="搜索 Trace" />
+              <div class="filter-pills" id="traceStatusFilters">
+                <button class="pill active" data-status="">全部</button>
+                <button class="pill" data-status="ok">OK</button>
+                <button class="pill" data-status="interrupted">HITL</button>
+                <button class="pill" data-status="degraded">DEGRADED</button>
+                <button class="pill" data-status="error">ERROR</button>
+              </div>
+            </div>
+            <div class="trace-list" id="traceList">
+              <div class="empty-state">正在加载 Trace 列表...</div>
+            </div>
+          </aside>
+
+          <!-- 右侧 Trace 回放主区 -->
+          <div class="trace-replay-main">
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">节点时间线与耗时瀑布图</div>
+                <div class="trace-playback-controls">
+                  <button class="btn btn-ghost btn-sm" id="btnTracePrev" title="上一个节点">◀ 上一步</button>
+                  <button class="btn btn-primary btn-sm" id="btnTracePlay" title="自动步进回放">▶ 播放</button>
+                  <button class="btn btn-ghost btn-sm" id="btnTraceNext" title="下一个节点">下一步 ▶</button>
+                  <button class="btn btn-ghost btn-sm" id="btnTraceReset" title="重置回放">重置</button>
+                  <span class="mono-tag" id="traceStepCounter">Step 0 / 0</span>
+                </div>
+              </div>
+              <div class="trace-summary-bar" id="traceSummaryBar"></div>
+              <div class="trace-grid">
+                <div class="trace-waterfall" id="traceWaterfall">
+                  <div class="empty-state">暂无 Trace 数据，运行一次排障或 RAG 问答后将自动落盘。</div>
+                </div>
+                <div class="trace-inspector" id="traceInspector">
+                  <div class="empty-state">点击左侧任意 Span 耗时条或使用步进回放控件查看节点详情。</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="trace-artifacts-grid">
+              <!-- 工具调用输入/输出摘要 -->
+              <div class="card">
+                <div class="card-header">
+                  <div class="card-title">工具调用输入 / 输出摘要</div>
+                  <span class="muted-text" id="traceToolCount">0 次工具调用</span>
+                </div>
+                <div class="trace-tool-list" id="traceToolSummaryList">
+                  <div class="empty-state">该 Trace 无 MCP 工具调用记录。</div>
+                </div>
+              </div>
+
+              <!-- 引用来源片段 -->
+              <div class="card">
+                <div class="card-header">
+                  <div class="card-title">引用来源片段（Evidence &amp; Citations）</div>
+                  <span class="muted-text" id="traceEvidenceCount">0 条来源片段</span>
+                </div>
+                <div class="trace-evidence-list" id="traceEvidenceList">
+                  <div class="empty-state">该 Trace 无知识库引用来源片段。</div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
