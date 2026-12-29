@@ -58,6 +58,50 @@ def compute_context_recall_at_k(
     return round(min(1.0, max(0.0, score)), 4)
 
 
+def compute_mrr(
+    item: dict[str, Any],
+    answer: RAGAnswer,
+    *,
+    k: int = 5,
+) -> tuple[float, int | None]:
+    """计算 MRR@K（Mean Reciprocal Rank）：返回 (reciprocal_rank, first_hit_rank)。
+
+    口径定义：
+    - 不可回答题：正确拒答记 (1.0, None)，漏拒记 (0.0, None)（汇总时主 MRR 仅以可回答题为分母）。
+    - 可回答题：遍历 Top-K 证据，首个同时满足「来源命中 expected_sources」且「命中 >=50% expected_keywords（至少 1 个）」的 1-based 排名 r，记 1/r；无命中记 0.0。
+    """
+    if not item.get("answerable", True):
+        return (1.0 if answer.refused else 0.0), None
+
+    evidence = answer.evidence[:k]
+    if not evidence:
+        return 0.0, None
+
+    expected_sources = [s.lower() for s in item.get("expected_sources", [])]
+    expected_keywords = [kw.lower() for kw in item.get("expected_keywords", [])]
+    min_kw_hits = max(1, math.ceil(len(expected_keywords) * 0.5)) if expected_keywords else 0
+
+    for rank_idx, ev in enumerate(evidence, start=1):
+        src = str(ev.get("source_file", "")).lower()
+        source_ok = not expected_sources or src in expected_sources
+        if not source_ok:
+            continue
+        if not expected_keywords:
+            return round(1.0 / rank_idx, 4), rank_idx
+        ev_text = f"{ev.get('section', '')} {ev.get('excerpt', '')} {ev.get('parent_content', '')}".lower()
+        # 优先校验子块（section + excerpt）是否命中，避免同文档非目标行借 parent_content 搭便车
+        child_text = f"{ev.get('section', '')} {ev.get('excerpt', '')}".lower()
+        child_hits = sum(1 for kw in expected_keywords if kw in child_text)
+        if child_hits >= min_kw_hits:
+            return round(1.0 / rank_idx, 4), rank_idx
+        # 若跨页或多跳子块被切分，回退检查完整父块，但要求命中全部预期关键词的 75% 以上
+        parent_hits = sum(1 for kw in expected_keywords if kw in ev_text)
+        if parent_hits >= max(1, math.ceil(len(expected_keywords) * 0.75)):
+            return round(1.0 / rank_idx, 4), rank_idx
+
+    return 0.0, None
+
+
 def compute_faithfulness(
     item: dict[str, Any],
     answer: RAGAnswer,
@@ -216,7 +260,7 @@ def aggregate_metrics(records: list[dict[str, Any]]) -> dict[str, Any]:
     for cat in sorted({r["category"] for r in records}):
         sub = [r for r in records if r["category"] == cat]
         sn = max(1, len(sub))
-        by_category[cat] = {
+        cat_summary: dict[str, Any] = {
             "count": len(sub),
             "context_recall_at_5": round(sum(r["context_recall_at_5"] for r in sub) / sn, 4),
             "faithfulness": round(sum(r["faithfulness"] for r in sub) / sn, 4),
@@ -225,8 +269,11 @@ def aggregate_metrics(records: list[dict[str, Any]]) -> dict[str, Any]:
             "hallucination_rate": round(sum(1 for r in sub if r["hallucinated"]) / sn, 4),
             "refusal_rate": round(sum(1 for r in sub if r["refused"]) / sn, 4),
         }
+        if any("mrr" in r for r in sub):
+            cat_summary["mrr"] = round(sum(float(r.get("mrr", 0.0)) for r in sub) / sn, 4)
+        by_category[cat] = cat_summary
 
-    return {
+    result: dict[str, Any] = {
         "total_questions": len(records),
         "answerable_count": len(answerable_recs),
         "unanswerable_count": len(unanswerable_recs),
@@ -245,3 +292,9 @@ def aggregate_metrics(records: list[dict[str, Any]]) -> dict[str, Any]:
         "latency_p95_ms": percentile(latencies, 95),
         "by_category": by_category,
     }
+    if any("mrr" in r for r in records):
+        result["mrr"] = round(
+            sum(float(r.get("mrr", 0.0)) for r in answerable_recs) / ans_n,
+            4,
+        )
+    return result

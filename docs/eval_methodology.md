@@ -93,7 +93,21 @@
 
 ---
 
-## 4. 一键复现命令
+## 4. v2.1 Full API vs Local Comparison (24-Query Live)
+
+为量化 v2 新增外部 API 向量与重排后端（`EMBEDDING_BACKEND=api` + `RERANK_BACKEND=api`）相对本地确定性后端的真实收益与延迟代价，新增独立对比评测入口 `src/opsagent/eval/run_api_vs_local_eval.py` 与指标 `MRR@5`（实现见 `src/opsagent/eval/metrics.py::compute_mrr`），**严格保留既有 `eval_rag_live.json` / `eval_agent_live.json` / `eval_rag_replay.json` / `eval_agent_replay.json` 原始数据不覆写**：
+
+- **新增指标 `MRR@5` 口径**：以可回答题为分母，在 Top-5 召回证据中取首个同时命中 `expected_sources` 且子块命中至少 `50%` 预期关键词（或父块命中至少 `75%`）的 1-based 排名倒数 `1/r`（未命中记 `0.0`）。
+- **RAG 24 题全量对比结果**（详见 [`reports/eval_rag_api_vs_local.md`](../reports/eval_rag_api_vs_local.md) 与 [`reports/eval_rag_api_vs_local.json`](../reports/eval_rag_api_vs_local.json)）：
+  - `Local Full`（`local-hash-512` + `local-rerank` + `qwen-plus`）：`Recall@5=99.10%`、`MRR@5=95.83%`、`Faithfulness=78.11%`、`Refusal F1=100.00%`、`Hallucination=29.17%`、检索+重排 P50 `3.52ms`、端到端 P50/P95 `3296.25ms / 6054.04ms`（0 降级、0 报错）。
+  - `API Full`（`text-embedding-v3` 1024d + `gte-rerank-v2` + `qwen-plus`，`RERANK_TIMEOUT_SEC=3.0`）：`Recall@5=100.00%`（`+0.90 pp`）、`MRR@5=97.22%`（`+1.39 pp`）、`Faithfulness=76.21%`、`Refusal F1=92.31%`（`Q086` 命中但因 `gte-rerank-v2` 原始分 `0.2702 < 0.32` 触发 1 例误拒）、`Hallucination=29.17%`、检索+重排 P50 `319.38ms`、端到端 P50/P95 `3481.98ms / 6079.77ms`（0 降级、0 报错）。
+  - `Dense-Only`（无 BM25 检索消融）：`text-embedding-v3` 相对 `local-hash-512` 将纯向量 `MRR@5` 由 `77.78%` 提升至 `81.67%`（`+3.89 pp`）。
+- **Multi-Agent 16 题 API-RAG 复测结果**（详见 [`reports/eval_agent_api_rerun.json`](../reports/eval_agent_api_rerun.json)）：将 `ops-kb` 接入 `text-embedding-v3` + `gte-rerank-v2` 后，16 题 Root Cause Top-1 为 `100.00%`（基线 `93.75%`）、Multi-Hop `100.00%`（基线 `75.00%`）、Tool Validity / HITL / SQL 拦截均 `100.00%`，P50/P95 延迟 `6474.26ms / 7485.46ms`（0 降级、0 报错）。
+- **可视化图表**：[`docs/charts/rag_api_vs_local_metrics.png`](charts/rag_api_vs_local_metrics.png)、[`docs/charts/rag_api_vs_local_latency.png`](charts/rag_api_vs_local_latency.png)。
+
+---
+
+## 5. 一键复现命令
 
 ```powershell
 # 确保仿真沙盒与 SQLite 指标库处于就绪状态
@@ -106,6 +120,10 @@
 # 真实大模型分层抽样评测（需在 .env 中配置 DASHSCOPE_API_KEY 或 OPENAI_API_KEY）
 .venv\Scripts\python.exe -X utf8 -m opsagent.cli eval-rag --mode live --sample 24
 .venv\Scripts\python.exe -X utf8 -m opsagent.cli eval-agent --mode live --sample 16
+
+# v2.1 全量 API vs Local 对比评测与图表生成
+.venv\Scripts\python.exe -X utf8 -m opsagent.eval.run_api_vs_local_eval --rag-sample 24 --agent-sample 16
+python -X utf8 -m opsagent.eval.generate_eval_charts
 ```
 
-详细分题型统计表与原始报告链接请参见 [`docs/rag_eval_report.md`](rag_eval_report.md) 与 [`docs/agent_eval_report.md`](agent_eval_report.md)。
+详细分题型统计表与原始报告链接请参见 [`docs/rag_eval_report.md`](rag_eval_report.md)、[`docs/agent_eval_report.md`](agent_eval_report.md) 与 [`reports/eval_rag_api_vs_local.md`](../reports/eval_rag_api_vs_local.md)。

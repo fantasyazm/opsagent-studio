@@ -200,7 +200,23 @@ flowchart TB
 | **Single ReAct Baseline** | 55.56% | 18.75% | 67.61% | 0.00% | 20.00% | 1.31 | 31.98ms | 63.86ms | 480.5 |
 | **Supervisor Multi-Agent (LangGraph + MCP + HITL)** | **100.00%** | **100.00%** | **100.00%** | **100.00%** | **100.00%** | 4.63 | 87.87ms | 134.39ms | 4156.6 |
 
-完整分题型拆解与 Bad Case 分析请查阅 [`docs/rag_eval_report.md`](docs/rag_eval_report.md) 与 [`docs/agent_eval_report.md`](docs/agent_eval_report.md)。
+### 三、v2.1 Full API vs Local Comparison (24-Query Live)
+
+在同时间窗口、同生成模型（`qwen-plus`）与同 24 题等配额分层抽样集（18 可回答 + 6 不可回答）上，对比了 `Local` 后端（`local-hash-512` + `local-cross-interaction`）与 `API` 后端（`text-embedding-v3` 1024d + `gte-rerank-v2`，`RERANK_TIMEOUT_SEC=3.0`），并同步完成 16 题 Multi-Agent 接入 API-RAG 复测（完整分析与逐题 Bad Case 见 [`reports/eval_rag_api_vs_local.md`](reports/eval_rag_api_vs_local.md)，原始 JSON 见 [`reports/eval_rag_api_vs_local.json`](reports/eval_rag_api_vs_local.json) 与 [`reports/eval_agent_api_rerun.json`](reports/eval_agent_api_rerun.json)）：
+
+| 对比组（24 题 RAG Live / `qwen-plus`） | Recall@5 | MRR@5 | Faithfulness | Refusal Acc | Refusal F1 | Hallucination ↓ | 检索+重排 P50 | 端到端 P50 / P95 | 降级 / 报错 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Local Baseline (`local-hash-512` + `local-rerank`)** | 99.10% | 95.83% | 78.11% | 100.00% | 100.00% | 29.17% | 3.52ms | 3296.25ms / 6054.04ms | 0 / 0 |
+| **API Backend (`text-embedding-v3` 1024d + `gte-rerank-v2`)** | **100.00%** | **97.22%** | 76.21% | 95.83% | 92.31% | 29.17% | 319.38ms | 3481.98ms / 6079.77ms | 0 / 0 |
+
+- **关键观察**：API 后端在检索质量上将 `Recall@5` 推至 `100.00%`（`+0.90 pp`）、`MRR@5` 提至 `97.22%`（`+1.39 pp`），且在关闭 BM25 的纯向量消融中 `MRR@5` 净增 `+3.89 pp`（`77.78% -> 81.67%`）；但在沿用面向本地重排标定的默认阈值 `MIN_EVIDENCE_SCORE=0.32` 时，因 `gte-rerank-v2` 原始打分偏保守产生 1 例误拒（`Q086` Top-1 命中但得分 `0.2702`），提示生产切换重排后端需按模型分值分布独立标定拒答阈值。
+- **Agent 16 题 API-RAG 复测**：将 `ops-kb` 切换为 `text-embedding-v3` + `gte-rerank-v2` 后，Root Cause Top-1 达到 **`100.00%`**（较既有 `eval_agent_live.json` 的 `93.75%` 提升 `+6.25 pp`，Multi-Hop `75.00% -> 100.00%`），Tool Validity / HITL / SQL 拦截均保持 `100.00%`，P50 延迟由 `6013.40ms` 变为 `6474.26ms`（`ops-kb` 单次 P50 `386.84ms`），0 降级、0 报错。
+
+![RAG API vs Local Core Metrics](docs/charts/rag_api_vs_local_metrics.png)
+
+![RAG API vs Local Latency Breakdown](docs/charts/rag_api_vs_local_latency.png)
+
+完整分题型拆解与 Bad Case 分析请查阅 [`docs/rag_eval_report.md`](docs/rag_eval_report.md)、[`docs/agent_eval_report.md`](docs/agent_eval_report.md) 与 [`reports/eval_rag_api_vs_local.md`](reports/eval_rag_api_vs_local.md)。
 
 ---
 
