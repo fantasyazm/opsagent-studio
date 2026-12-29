@@ -20,9 +20,11 @@ htmlcov/
 .env.local
 .env.*.local
 
-# Runtime & generated artifacts
+# Runtime & generated artifacts (keep sanitized sample traces for out-of-box preview)
 data/runtime/
-data/traces/
+data/traces/*
+!data/traces/sample_*.json
+!data/traces/sample_*.jsonl
 *.db
 *.db-shm
 *.db-wal

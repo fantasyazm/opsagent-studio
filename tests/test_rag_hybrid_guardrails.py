@@ -164,22 +164,67 @@ def test_refusal_gate_blocks_3digit_error_code_and_unknown_tech_params(
         assert ans.confidence == 0.0
 
 
-def test_non_local_embedding_and_rerank_backend_raise_explicit_error() -> None:
-    """验证 M-3：EMBEDDING_BACKEND / RERANK_BACKEND 设为非 local 时显式抛 ValueError，绝不静默回退。"""
+def test_non_local_embedding_and_rerank_backend_raise_explicit_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """验证非法后端或 api 后端缺 Key 时显式抛 ValueError，绝不静默回退到 local。"""
+    for var in (
+        "OPENAI_API_KEY",
+        "DASHSCOPE_API_KEY",
+        "EMBEDDING_API_KEY",
+        "RERANK_API_KEY",
+    ):
+        monkeypatch.delenv(var, raising=False)
+
     with pytest.raises(ValueError, match="EMBEDDING_BACKEND"):
-        Settings(LLM_MODE="replay", EMBEDDING_BACKEND="api")
+        Settings(LLM_MODE="replay", EMBEDDING_BACKEND="unsupported")
 
     with pytest.raises(ValueError, match="RERANK_BACKEND"):
-        Settings(LLM_MODE="replay", RERANK_BACKEND="api")
+        Settings(LLM_MODE="replay", RERANK_BACKEND="unsupported")
 
-    # 防御性校验：即使绕过 Pydantic 构造，HybridRetriever 也会显式拒绝非 local 后端
-    forged_emb = Settings.model_construct(embedding_backend="api", rerank_backend="local")
+    with pytest.raises(ValueError, match="EMBEDDING_BACKEND"):
+        Settings(
+            LLM_MODE="replay",
+            EMBEDDING_BACKEND="api",
+            OPENAI_API_KEY="",
+            DASHSCOPE_API_KEY="",
+            EMBEDDING_API_KEY="",
+        )
+
+    with pytest.raises(ValueError, match="RERANK_BACKEND"):
+        Settings(
+            LLM_MODE="replay",
+            RERANK_BACKEND="api",
+            OPENAI_API_KEY="",
+            DASHSCOPE_API_KEY="",
+            RERANK_API_KEY="",
+        )
+
+    # 防御性校验：即使绕过 Pydantic 构造，HybridRetriever 也会显式拒绝非法后端或无 Key 的 api 后端
+    forged_emb = Settings.model_construct(embedding_backend="unsupported", rerank_backend="local")
     with pytest.raises(ValueError, match="EMBEDDING_BACKEND"):
         HybridRetriever([], settings=forged_emb)
 
-    forged_rr = Settings.model_construct(embedding_backend="local", rerank_backend="api")
+    forged_rr = Settings.model_construct(embedding_backend="local", rerank_backend="unsupported")
     with pytest.raises(ValueError, match="RERANK_BACKEND"):
         HybridRetriever([], settings=forged_rr)
+
+    forged_api_no_key = Settings.model_construct(
+        embedding_backend="api",
+        rerank_backend="local",
+        embedding_api_key="",
+        openai_api_key="",
+        dashscope_api_key="",
+        embedding_base_url="https://api.example.com/v1",
+        openai_base_url="https://api.example.com/v1",
+        embedding_model="text-embedding-v3",
+        embedding_dimensions=None,
+        embedding_batch_size=10,
+        embedding_timeout_sec=5.0,
+        embedding_max_retries=0,
+    )
+    with pytest.raises(ValueError, match="API Key"):
+        HybridRetriever([], settings=forged_api_no_key)
 
 
 def test_hybrid_retriever_reuses_thread_pool_and_closes_cleanly(

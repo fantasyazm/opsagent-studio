@@ -1,4 +1,4 @@
-# OpsAgent Studio RAG 120 题消融评测报告（`mode=replay`）
+# OpsAgent Studio RAG 消融评测报告（Replay 120 题全量 & Live 24 题实测）
 
 - **评测时间（UTC）**：`2026-12-28T14:52:18.080796+00:00`
 - **运行模式**：`replay`（离线确定性 Replay，零外部 API 依赖）

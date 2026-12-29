@@ -19,6 +19,13 @@ from rank_bm25 import BM25Okapi
 
 from opsagent.config import Settings, get_settings
 from opsagent.core.schemas import DocumentChunk, RetrievedChunk
+from opsagent.rag_engine.backends import (
+    ApiDenseEncoder,
+    ApiRerankClient,
+    BackendConfigError,
+    EmbeddingDimensionError,
+    build_dimension_rebuild_hint,
+)
 
 TECH_TOKEN_RE = re.compile(r"[A-Za-z][A-Za-z0-9_\-\.]{1,}|ERR[-_][A-Z0-9]+|\b\d{2,5}(?:ms|MB|GB|Gi|Ki|s|us|%)?\b")
 CJK_CHAR_RE = re.compile(r"[\u4e00-\u9fff]+")
@@ -130,17 +137,24 @@ class HybridRetriever:
         *,
         settings: Settings | None = None,
         custom_rerank_fn: Callable[[str, list[RetrievedChunk]], list[RetrievedChunk]] | None = None,
+        encoder: LocalDenseEncoder | ApiDenseEncoder | None = None,
+        rerank_client: ApiRerankClient | None = None,
+        precomputed_embeddings: np.ndarray | None = None,
         rerank_max_workers: int = 2,
     ) -> None:
         self.settings = settings or get_settings()
-        if (self.settings.embedding_backend or "").strip().lower() != "local":
-            raise ValueError(
-                f"HybridRetriever 当前仅支持 EMBEDDING_BACKEND='local'，不支持 '{self.settings.embedding_backend}'。"
+        emb_backend = (self.settings.embedding_backend or "").strip().lower()
+        rr_backend = (self.settings.rerank_backend or "").strip().lower()
+        if emb_backend not in {"local", "api"}:
+            raise BackendConfigError(
+                f"HybridRetriever 仅支持 EMBEDDING_BACKEND='local' 或 'api'，不支持 '{self.settings.embedding_backend}'。"
             )
-        if (self.settings.rerank_backend or "").strip().lower() != "local":
-            raise ValueError(
-                f"HybridRetriever 当前仅支持 RERANK_BACKEND='local'，不支持 '{self.settings.rerank_backend}'。"
+        if rr_backend not in {"local", "api"}:
+            raise BackendConfigError(
+                f"HybridRetriever 仅支持 RERANK_BACKEND='local' 或 'api'，不支持 '{self.settings.rerank_backend}'。"
             )
+        self._embedding_backend = emb_backend
+        self._rerank_backend = rr_backend
         self.chunks = chunks
         self.custom_rerank_fn = custom_rerank_fn
         self._rerank_max_workers = max(1, int(rerank_max_workers))
@@ -157,10 +171,71 @@ class HybridRetriever:
         self._tokenized_corpus = [tokenize_for_bm25(f"{c.section} {c.content}") for c in chunks]
         self._bm25 = BM25Okapi(self._tokenized_corpus) if chunks else None
 
-        self._encoder = LocalDenseEncoder(dim=512)
+        if encoder is not None:
+            self._encoder: LocalDenseEncoder | ApiDenseEncoder = encoder
+        elif emb_backend == "api":
+            self._encoder = ApiDenseEncoder.from_settings(self.settings)
+        else:
+            self._encoder = LocalDenseEncoder(dim=512)
+
+        if rerank_client is not None:
+            self._rerank_client: ApiRerankClient | None = rerank_client
+        elif rr_backend == "api" and custom_rerank_fn is None:
+            self._rerank_client = ApiRerankClient.from_settings(self.settings)
+        else:
+            self._rerank_client = None
+
         dense_texts = [f"{c.section}\n{c.content}" for c in chunks]
-        self._encoder.fit(dense_texts)
-        self._dense_matrix = self._encoder.encode_batch(dense_texts)
+        if precomputed_embeddings is not None:
+            matrix = np.asarray(precomputed_embeddings, dtype=np.float32)
+            if matrix.ndim != 2 or matrix.shape[0] != len(chunks):
+                raise EmbeddingDimensionError(
+                    build_dimension_rebuild_hint(
+                        expected_dim=self.settings.embedding_dimensions,
+                        actual_dim=int(matrix.shape[1]) if matrix.ndim == 2 else None,
+                        reason=f"缓存向量矩阵形状异常（期望行数={len(chunks)}，实际形状={matrix.shape}）",
+                    )
+                )
+            expected_dim = self.settings.embedding_dimensions
+            if expected_dim is not None and matrix.shape[1] != expected_dim:
+                raise EmbeddingDimensionError(
+                    build_dimension_rebuild_hint(
+                        expected_dim=expected_dim,
+                        actual_dim=int(matrix.shape[1]),
+                        reason="缓存向量索引维度与当前 EMBEDDING_DIMENSIONS 不一致",
+                    )
+                )
+            self._dense_matrix = matrix
+            if isinstance(self._encoder, ApiDenseEncoder) and matrix.shape[1] > 0:
+                self._encoder.dim = int(matrix.shape[1])
+            elif isinstance(self._encoder, LocalDenseEncoder):
+                self._encoder.fit(dense_texts)
+        else:
+            self._encoder.fit(dense_texts)
+            self._dense_matrix = self._encoder.encode_batch(dense_texts)
+
+    @property
+    def embedding_dim(self) -> int:
+        if self._dense_matrix.ndim == 2 and self._dense_matrix.shape[1] > 0:
+            return int(self._dense_matrix.shape[1])
+        return int(self._encoder.dim or 0)
+
+    @property
+    def dense_matrix(self) -> np.ndarray:
+        return self._dense_matrix
+
+    def _validate_query_vector_dim(self, q_vec: np.ndarray) -> None:
+        if self._dense_matrix.ndim == 2 and self._dense_matrix.shape[0] > 0:
+            idx_dim = int(self._dense_matrix.shape[1])
+            q_dim = int(q_vec.shape[0])
+            if q_dim != idx_dim:
+                raise EmbeddingDimensionError(
+                    build_dimension_rebuild_hint(
+                        expected_dim=idx_dim,
+                        actual_dim=q_dim,
+                        reason="查询向量与当前索引向量维度不匹配",
+                    )
+                )
 
     def _get_rerank_executor(self) -> ThreadPoolExecutor:
         """获取或按需重建实例级复用线程池，避免每次查询新建线程池造成泄漏。"""
@@ -177,7 +252,7 @@ class HybridRetriever:
             return self._rerank_executor
 
     def close(self) -> None:
-        """显式回收实例级重排线程池。"""
+        """显式回收实例级重排线程池与外部 API HTTP 连接池。"""
         with self._executor_lock:
             if self._rerank_executor is not None:
                 _shutdown_executor_quietly(self._rerank_executor)
@@ -185,6 +260,13 @@ class HybridRetriever:
             self._closed = True
             if self._finalizer.alive:
                 self._finalizer.detach()
+        close_enc = getattr(self._encoder, "close", None)
+        if callable(close_enc):
+            with contextlib.suppress(Exception):
+                close_enc()
+        if self._rerank_client is not None:
+            with contextlib.suppress(Exception):
+                self._rerank_client.close()
 
     def __enter__(self) -> HybridRetriever:
         return self
@@ -197,6 +279,7 @@ class HybridRetriever:
         if not self.chunks:
             return []
         q_vec = self._encoder.encode_one(query)
+        self._validate_query_vector_dim(q_vec)
         sims = self._dense_matrix @ q_vec
         order = np.argsort(-sims)[:top_k]
         results: list[RetrievedChunk] = []
@@ -236,6 +319,7 @@ class HybridRetriever:
 
         # 2) Dense 向量检索
         q_vec = self._encoder.encode_one(query)
+        self._validate_query_vector_dim(q_vec)
         dense_scores = self._dense_matrix @ q_vec
         dense_order = np.argsort(-dense_scores)[:pool_k]
         dense_rank_map = {int(idx): rank for rank, idx in enumerate(dense_order, start=1) if dense_scores[int(idx)] > 0}
@@ -343,11 +427,30 @@ class HybridRetriever:
                 time.sleep(eff_timeout + 0.25)
             if self.custom_rerank_fn is not None:
                 return self.custom_rerank_fn(query, candidates)
+
             rescored: list[RetrievedChunk] = []
-            for item in candidates:
-                score = self._score_cross_interaction(query, item)
-                rescored.append(item.model_copy(update={"rerank_score": score}))
-            rescored.sort(key=lambda x: (x.rerank_score, x.rrf_score), reverse=True)
+            if self._rerank_backend == "api":
+                if self._rerank_client is None:
+                    raise BackendConfigError("RERANK_BACKEND='api' 未初始化有效 Rerank 客户端。")
+                docs = [f"{item.chunk.section}\n{item.chunk.content}" for item in candidates]
+                ranked_pairs = self._rerank_client.rerank(
+                    query,
+                    docs,
+                    top_n=len(candidates),
+                    timeout_sec=eff_timeout,
+                )
+                seen_idx: set[int] = set()
+                for idx, score in ranked_pairs:
+                    seen_idx.add(idx)
+                    rescored.append(candidates[idx].model_copy(update={"rerank_score": score}))
+                for idx, item in enumerate(candidates):
+                    if idx not in seen_idx:
+                        rescored.append(item.model_copy(update={"rerank_score": 0.0}))
+            else:
+                for item in candidates:
+                    score = self._score_cross_interaction(query, item)
+                    rescored.append(item.model_copy(update={"rerank_score": score}))
+                rescored.sort(key=lambda x: (x.rerank_score, x.rrf_score), reverse=True)
 
             # 同父块多样性去重：单父块最多占 Top-K 中的 2 席，确保多跳题能同时召回互补文档
             selected: list[RetrievedChunk] = []

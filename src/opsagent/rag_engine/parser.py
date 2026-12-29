@@ -17,6 +17,56 @@ HEADER_HINT_KEYWORDS = (
     "风险等级", "级别", "推荐", "标准处置", "标准配置", "触发红线",
 )
 
+PAGE_CHROME_RE = re.compile(
+    r"^(?:第\s*\d+\s*(?:/\s*\d+\s*)?页|page\s*\d+(?:\s*(?:of|/)\s*\d+)?|[-–—]?\s*\d+(?:\s*/\s*\d+)?\s*[-–—]?)$",
+    re.IGNORECASE,
+)
+TABLE_CAPTION_RE = re.compile(
+    r"^(?:表\s*\d+(?:[-.\u2014]\d+)*|表\s+\S+|表[\u4e00-\u9fff]|Table\s+\d+)",
+    re.IGNORECASE,
+)
+MD_TABLE_SEP_RE = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$")
+
+
+def _is_page_chrome(text: str) -> bool:
+    return bool(PAGE_CHROME_RE.match((text or "").strip()))
+
+
+def _is_table_caption(text: str) -> bool:
+    return bool(TABLE_CAPTION_RE.match((text or "").strip()))
+
+
+def _split_md_tables_and_prose(
+    sec_body: str,
+) -> tuple[list[tuple[str, str, list[str]]], list[str]]:
+    """从 Markdown 节中分离连续表格块与非表格正文行，避免表格节丢弃说明正文或混并多表。"""
+    lines = sec_body.splitlines()
+    tables: list[tuple[str, str, list[str]]] = []
+    prose_lines: list[str] = []
+
+    i = 0
+    n = len(lines)
+    while i < n:
+        cur = lines[i].strip()
+        if (
+            i + 1 < n
+            and "|" in cur
+            and MD_TABLE_SEP_RE.match(lines[i + 1].strip())
+        ):
+            hdr_line = lines[i].strip()
+            sep_line = lines[i + 1].strip()
+            j = i + 2
+            data_lines: list[str] = []
+            while j < n and lines[j].strip().startswith("|"):
+                data_lines.append(lines[j].strip())
+                j += 1
+            tables.append((hdr_line, sep_line, data_lines))
+            i = j
+            continue
+        prose_lines.append(lines[i])
+        i += 1
+    return tables, prose_lines
+
 
 def _clean_cell(val: Any) -> str:
     if val is None:
@@ -122,9 +172,9 @@ def parse_pdf_document(
             tables.sort(key=lambda t: t.bbox[1])
             table_bboxes = [tuple(float(v) for v in t.bbox) for t in tables]
 
-            # 抽取非表格正文块
+            # 抽取非表格正文块（保留 y0/y1 坐标用于同页多表标题就近关联与跨页底边/顶边判定）
             raw_blocks = page.get_text("blocks")
-            non_table_lines: list[tuple[float, str]] = []
+            non_table_blocks: list[tuple[float, float, str]] = []
             for blk in raw_blocks:
                 bx0, by0, bx1, by1, btext = blk[0], blk[1], blk[2], blk[3], blk[4]
                 if not isinstance(btext, str) or not btext.strip():
@@ -134,24 +184,18 @@ def parse_pdf_document(
                 btext_fixed = re.sub(r"([A-Za-z0-9_\-\.])\n+([A-Za-z0-9_\-\.])", r"\1\2", btext.replace("\r", ""))
                 clean_txt = re.sub(r"\s+", " ", btext_fixed).strip()
                 if clean_txt:
-                    non_table_lines.append((float(by0), clean_txt))
-            non_table_lines.sort(key=lambda x: x[0])
+                    non_table_blocks.append((float(by0), float(by1), clean_txt))
+            non_table_blocks.sort(key=lambda x: x[0])
 
-            if page_num == 1 and non_table_lines:
-                doc_title = non_table_lines[0][1]
+            if page_num == 1 and non_table_blocks:
+                doc_title = non_table_blocks[0][2]
 
-            # 检测当前页表格标题（如“表 1-1 ...”）
-            table_title_hint = f"{doc_title} - 表格"
-            for _, txt in non_table_lines:
-                if txt.startswith(("表 ", "表")):
-                    table_title_hint = txt
-
-            if non_table_lines:
+            if non_table_blocks:
                 page_text_records.append(
                     {
                         "page": page_num,
                         "section": doc_title if page_num == 1 else f"{doc_title}（第 {page_num} 页说明）",
-                        "text": "\n".join(txt for _, txt in non_table_lines),
+                        "text": "\n".join(txt for _, _, txt in non_table_blocks),
                     }
                 )
 
@@ -162,14 +206,51 @@ def parse_pdf_document(
                     continue
                 bbox = tuple(float(v) for v in tbl.bbox)
                 col_count = len(rows[0])
+                prev_tbl_bottom = float(tables[t_idx - 1].bbox[3]) if t_idx > 0 else 0.0
+
+                # 同页多表标题就近关联：仅在上一张表底边与当前表顶边之间选取最靠近当前表的表题
+                caption_candidates = [
+                    (ly0, txt)
+                    for ly0, _ly1, txt in non_table_blocks
+                    if prev_tbl_bottom - 2.0 <= ly0 <= bbox[1] + 2.0 and _is_table_caption(txt)
+                ]
+                if caption_candidates:
+                    table_title_hint = caption_candidates[-1][1]
+                elif len(tables) > 1:
+                    table_title_hint = f"{doc_title} - 表格 {t_idx + 1}"
+                else:
+                    table_title_hint = f"{doc_title} - 表格"
+
+                # 检查当前表上方是否存在非页眉/页码正文或新表题（若有则说明不是跨页无缝延续表）
+                has_leading_body_text = any(
+                    not _is_page_chrome(txt)
+                    for _ly0, ly1, txt in non_table_blocks
+                    if ly1 <= bbox[1] + 2.0
+                )
+                # 检查当前表下方是否存在非页脚/页码正文或同页后续表格（用于下一张表的底边判定）
+                has_trailing_body_text = (t_idx < len(tables) - 1) or any(
+                    not _is_page_chrome(txt)
+                    for ly0, _ly1, txt in non_table_blocks
+                    if ly0 >= bbox[3] - 2.0
+                )
 
                 is_near_top = bbox[1] < page_h * 0.35
+                prev_reached_lower_half = (
+                    pending_table is not None
+                    and pending_table["last_bbox"][3] >= pending_table["last_page_height"] * 0.50
+                )
+                prev_no_trailing_text = (
+                    pending_table is not None and not pending_table["has_trailing_text"]
+                )
                 can_merge = (
                     merge_crosspage_tables
                     and pending_table is not None
                     and t_idx == 0
                     and page_num == pending_table["page_end"] + 1
                     and is_near_top
+                    and prev_reached_lower_half
+                    and prev_no_trailing_text
+                    and not has_leading_body_text
                     and col_count == len(pending_table["headers"])
                 )
 
@@ -189,6 +270,9 @@ def parse_pdf_document(
                         pending_table["page_end"] = page_num
                         pending_table["merged_crosspage"] = True
                         pending_table["continuation_pages"].append(page_num)
+                        pending_table["last_bbox"] = bbox
+                        pending_table["last_page_height"] = page_h
+                        pending_table["has_trailing_text"] = has_trailing_body_text
                         continue
 
                 # 若不能与上一张表合并，先收口上一张 pending_table
@@ -208,6 +292,9 @@ def parse_pdf_document(
                     "merged_crosspage": False,
                     "continuation_pages": [],
                     "has_header": _looks_like_header_row(headers),
+                    "last_bbox": bbox,
+                    "last_page_height": page_h,
+                    "has_trailing_text": has_trailing_body_text,
                 }
 
             # 如果本页压根没有表格，收口之前的 pending_table
@@ -391,7 +478,8 @@ def parse_markdown_document(
     for s_idx, (sec_name, sec_body) in enumerate(sections):
         if not sec_body:
             continue
-        is_tbl = "| :---" in sec_body or "| ---" in sec_body
+        md_tables, prose_lines = _split_md_tables_and_prose(sec_body)
+        is_tbl = bool(md_tables)
         parent_content = f"{sec_name}\n{sec_body}"
         parent_id = _make_id(f"{doc_id}_s{s_idx}", parent_content[:120])
 
@@ -416,16 +504,38 @@ def parse_markdown_document(
                 )
             continue
 
-        if is_tbl:
-            # 表格节也按行切子块并带表头
-            tbl_lines = [ln for ln in sec_body.splitlines() if ln.strip().startswith("|")]
-            if len(tbl_lines) >= 3:
-                hdr_line = tbl_lines[0]
-                sep_line = tbl_lines[1]
-                data_lines = tbl_lines[2:]
-                for r_idx in range(0, len(data_lines), 2):
-                    sub = "\n".join([sec_name, hdr_line, sep_line, *data_lines[r_idx : r_idx + 2]])
-                    cid = _make_id(f"{doc_id}_s{s_idx}_t{r_idx}", f"{parent_id}:{r_idx}:{sub[:60]}")
+        if md_tables:
+            # 1) 每个 Markdown 表格块分别按行切子块并保留表头
+            for t_idx, (hdr_line, sep_line, data_lines) in enumerate(md_tables):
+                if data_lines:
+                    for r_idx in range(0, len(data_lines), 2):
+                        sub = "\n".join([sec_name, hdr_line, sep_line, *data_lines[r_idx : r_idx + 2]])
+                        cid = _make_id(
+                            f"{doc_id}_s{s_idx}_t{t_idx}_r{r_idx}",
+                            f"{parent_id}:{t_idx}:{r_idx}:{sub[:60]}",
+                        )
+                        chunks.append(
+                            DocumentChunk(
+                                chunk_id=cid,
+                                parent_id=parent_id,
+                                doc_id=doc_id,
+                                source_file=source_file,
+                                page_start=1,
+                                page_end=1,
+                                section=sec_name,
+                                content=sub,
+                                parent_content=parent_content,
+                                is_table=True,
+                                metadata={
+                                    "doc_title": doc_title,
+                                    "chunk_type": "md_table",
+                                    "table_index": t_idx,
+                                },
+                            )
+                        )
+                else:
+                    sub = "\n".join([sec_name, hdr_line, sep_line])
+                    cid = _make_id(f"{doc_id}_s{s_idx}_t{t_idx}_hdr", f"{parent_id}:{t_idx}:{sub[:60]}")
                     chunks.append(
                         DocumentChunk(
                             chunk_id=cid,
@@ -438,10 +548,42 @@ def parse_markdown_document(
                             content=sub,
                             parent_content=parent_content,
                             is_table=True,
-                            metadata={"doc_title": doc_title, "chunk_type": "md_table"},
+                            metadata={
+                                "doc_title": doc_title,
+                                "chunk_type": "md_table",
+                                "table_index": t_idx,
+                            },
                         )
                     )
-                continue
+
+            # 2) 同步切分该表格节内的非表格正文说明（排除孤立的 ## 标题行），防止丢弃说明段落
+            substantive_prose = [
+                ln for ln in prose_lines if ln.strip() and not re.match(r"^##\s+", ln.strip())
+            ]
+            if substantive_prose:
+                prose_text = f"{sec_name}\n" + "\n".join(substantive_prose)
+                prose_windows = _split_text_windows(prose_text, chunk_size=280, overlap=50)
+                for w_idx, win in enumerate(prose_windows):
+                    cid = _make_id(
+                        f"{doc_id}_s{s_idx}_p{w_idx}",
+                        f"{parent_id}:prose:{w_idx}:{win[:60]}",
+                    )
+                    chunks.append(
+                        DocumentChunk(
+                            chunk_id=cid,
+                            parent_id=parent_id,
+                            doc_id=doc_id,
+                            source_file=source_file,
+                            page_start=1,
+                            page_end=1,
+                            section=sec_name,
+                            content=win,
+                            parent_content=parent_content,
+                            is_table=False,
+                            metadata={"doc_title": doc_title, "chunk_type": "md_text"},
+                        )
+                    )
+            continue
 
         windows = _split_text_windows(parent_content, chunk_size=280, overlap=50)
         for w_idx, win in enumerate(windows):
@@ -457,7 +599,7 @@ def parse_markdown_document(
                     section=sec_name,
                     content=win,
                     parent_content=parent_content,
-                    is_table=is_tbl,
+                    is_table=False,
                     metadata={"doc_title": doc_title, "chunk_type": "md_text"},
                 )
             )

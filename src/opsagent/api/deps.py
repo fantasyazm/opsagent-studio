@@ -121,6 +121,8 @@ class AppServices:
             "live_available": live_available,
             "llm_model": self.settings.llm_model,
             "fallback_model": self.settings.llm_fallback_model,
+            "embedding_backend": self.settings.embedding_backend,
+            "rerank_backend": self.settings.rerank_backend,
             "rag_ready": full_pipe is not None and full_pipe.retriever is not None,
             "rag_chunks": len(full_pipe.chunks) if full_pipe is not None else 0,
             "db_ready": self.metrics_db_path.exists(),

@@ -1,4 +1,4 @@
-# OpsAgent Studio Multi-Agent 54 题排障与安全评测报告（`mode=replay`）
+# OpsAgent Studio Multi-Agent 排障与安全评测报告（Replay 54 题全量 & Live 16 题实测）
 
 - **评测时间（UTC）**：`2026-12-28T10:53:58.496823+00:00`
 - **运行模式**：`replay`（离线确定性 Replay，真实执行 LangGraph StateGraph + SqliteSaver + MCP 工具 + sqlglot AST 护栏）

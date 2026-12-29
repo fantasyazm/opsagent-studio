@@ -1,9 +1,10 @@
-"""结构化 JSONL Trace 追踪器（兼容可选 LangSmith 环境变量开关）。"""
+"""结构化 JSONL/JSON Trace 追踪器、路径穿越防护与脱敏工具（兼容可选 LangSmith 开关）。"""
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import time
 import uuid
 from collections.abc import Iterator
@@ -14,6 +15,47 @@ from typing import Any
 
 from opsagent.config import Settings, get_settings
 from opsagent.core.schemas import TraceSpan
+
+TRACE_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{4,80}$")
+SENSITIVE_KEY_RE = re.compile(
+    r"(?:api[_-]?key|apikey|access[_-]?token|auth[_-]?token|token|secret|password|passwd|authorization|cookie|credential|private[_-]?key)",
+    re.IGNORECASE,
+)
+SECRET_VALUE_RE = re.compile(
+    r"(?:sk-[A-Za-z0-9_\-]{8,}|Bearer\s+[A-Za-z0-9._\-]{8,}|(?:api[_-]?key|token|secret|password)\s*[=:]\s*[^\s,;'\"]+)",
+    re.IGNORECASE,
+)
+HOST_PATH_RE = re.compile(
+    r"(?:[A-Za-z]:\\[^\s\"'<>|]+|[A-Za-z]:/(?:Users|Windows|Program\s+Files)[^\s\"'<>|]*|/(?:Users|home)/[^\s\"'<>|]+)",
+    re.IGNORECASE,
+)
+
+
+def sanitize_trace_string(text: str) -> str:
+    """脱敏字符串中的密钥、令牌与本机绝对路径。"""
+    cleaned = SECRET_VALUE_RE.sub("[REDACTED]", text)
+    cleaned = HOST_PATH_RE.sub("[REDACTED_PATH]", cleaned)
+    return cleaned
+
+
+def sanitize_trace_value(value: Any, *, key_name: str = "") -> Any:
+    """递归脱敏 Trace 属性载荷中的敏感字段、密钥文本与本机绝对路径。"""
+    if key_name and SENSITIVE_KEY_RE.search(key_name):
+        # 保留数值型 token 统计字段（如 tokens_in / tokens_out / token_used / max_token_budget）
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return value
+        return "[REDACTED]"
+
+    if isinstance(value, dict):
+        return {
+            str(k): sanitize_trace_value(v, key_name=str(k))
+            for k, v in value.items()
+        }
+    if isinstance(value, list):
+        return [sanitize_trace_value(item) for item in value]
+    if isinstance(value, str):
+        return sanitize_trace_string(value)
+    return value
 
 
 class TraceRecorder:
@@ -72,7 +114,7 @@ class TraceRecorder:
         except Exception as exc:  # noqa: BLE001
             record.status = "error"
             record.error_type = type(exc).__name__
-            record.attributes["error_message"] = str(exc)[:300]
+            record.attributes["error_message"] = sanitize_trace_string(str(exc)[:300])
             raise
         finally:
             record.latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
@@ -88,20 +130,96 @@ class TraceRecorder:
             fh.write(json.dumps(span.model_dump(), ensure_ascii=False) + "\n")
 
     @classmethod
-    def load_trace(cls, trace_id: str, traces_dir: Path | None = None) -> list[TraceSpan]:
-        """从本地 JSONL 加载指定 trace_id 的所有 Span（带纵深路径遍历防护）。"""
-        if not trace_id or "/" in trace_id or "\\" in trace_id or ".." in trace_id:
-            raise ValueError(f"非法 trace_id（拒绝路径穿越）: {trace_id}")
+    def _resolve_safe_trace_path(cls, trace_id: str, traces_dir: Path | None = None) -> Path | None:
+        """校验 trace_id 并在 traces_dir 下安全解析 `.jsonl` 或 `.json` 文件（防路径穿越与越界软链）。"""
+        if (
+            not trace_id
+            or "/" in trace_id
+            or "\\" in trace_id
+            or ".." in trace_id
+            or "\x00" in trace_id
+            or not TRACE_ID_PATTERN.match(trace_id)
+        ):
+            raise ValueError(f"非法 trace_id（拒绝路径穿越或非法字符）: {trace_id}")
+
         base = (traces_dir or get_settings().traces_dir).resolve()
-        path = (base / f"{trace_id}.jsonl").resolve()
-        if not path.is_relative_to(base) or path.parent != base:
-            raise ValueError(f"非法 trace_id 路径（越界目录访问已拦截）: {trace_id}")
-        if not path.exists():
+        for ext in (".jsonl", ".json"):
+            raw_candidate = base / f"{trace_id}{ext}"
+            resolved = raw_candidate.resolve()
+            if not resolved.is_relative_to(base) or resolved.parent != base:
+                raise ValueError(f"非法 trace_id 路径（越界目录访问已拦截）: {trace_id}")
+            if raw_candidate.exists() and raw_candidate.is_file():
+                return resolved
+        return None
+
+    @classmethod
+    def list_trace_files(cls, traces_dir: Path | None = None) -> list[tuple[str, Path]]:
+        """列出 traces_dir 直接子级的合法 `.json`/`.jsonl` 文件（按修改时间倒序，同 ID 优先 .jsonl）。"""
+        base = (traces_dir or get_settings().traces_dir).resolve()
+        if not base.exists() or not base.is_dir():
             return []
+
+        candidates: list[Path] = []
+        for entry in base.iterdir():
+            if entry.suffix.lower() not in {".jsonl", ".json"}:
+                continue
+            if not TRACE_ID_PATTERN.match(entry.stem):
+                continue
+            try:
+                resolved = entry.resolve()
+                if not resolved.is_file() or not resolved.is_relative_to(base) or resolved.parent != base:
+                    continue
+            except OSError:
+                continue
+            candidates.append(resolved)
+
+        # 按修改时间倒序；同 trace_id 同时存在 .jsonl 与 .json 时优先 .jsonl
+        candidates.sort(
+            key=lambda p: (p.stat().st_mtime, 1 if p.suffix.lower() == ".jsonl" else 0),
+            reverse=True,
+        )
+        seen: set[str] = set()
+        result: list[tuple[str, Path]] = []
+        for path in candidates:
+            tid = path.stem
+            if tid in seen:
+                continue
+            seen.add(tid)
+            result.append((tid, path))
+        return result
+
+    @classmethod
+    def load_trace(cls, trace_id: str, traces_dir: Path | None = None) -> list[TraceSpan]:
+        """从本地 `.jsonl` 或 `.json` 加载指定 trace_id 的所有 Span（带纵深路径穿越防护）。"""
+        path = cls._resolve_safe_trace_path(trace_id, traces_dir=traces_dir)
+        if path is None:
+            return []
+
         spans: list[TraceSpan] = []
-        with path.open("r", encoding="utf-8") as fh:
-            for line in fh:
-                line = line.strip()
-                if line:
-                    spans.append(TraceSpan.model_validate_json(line))
+        if path.suffix.lower() == ".jsonl":
+            with path.open("r", encoding="utf-8") as fh:
+                for line in fh:
+                    line = line.strip()
+                    if line:
+                        spans.append(TraceSpan.model_validate_json(line))
+            return spans
+
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(raw, dict):
+            raw_spans = raw.get("spans")
+            if not isinstance(raw_spans, list):
+                return []
+            default_tid = str(raw.get("trace_id") or trace_id)
+        elif isinstance(raw, list):
+            raw_spans = raw
+            default_tid = trace_id
+        else:
+            return []
+
+        for item in raw_spans:
+            if not isinstance(item, dict):
+                continue
+            item_copy = dict(item)
+            item_copy.setdefault("trace_id", default_tid)
+            spans.append(TraceSpan.model_validate(item_copy))
         return spans
