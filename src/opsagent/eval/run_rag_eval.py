@@ -24,6 +24,7 @@ from opsagent.eval.metrics import (
     compute_context_recall_at_k,
     compute_faithfulness,
     is_hallucinated,
+    stratified_sample_by_category,
 )
 from opsagent.rag_engine.pipeline import RAGPipeline, RAGVariant
 from opsagent.sandbox_seed import seed_all
@@ -56,30 +57,7 @@ def load_dataset(path: Path) -> list[dict[str, Any]]:
 
 def stratified_sample(dataset: list[dict[str, Any]], sample_size: int | None) -> list[dict[str, Any]]:
     """按 4 大题型确定性等步长分层抽样，确保样本结构均衡且可复现。"""
-    if sample_size is None or sample_size <= 0 or sample_size >= len(dataset):
-        return list(dataset)
-
-    buckets: dict[str, list[dict[str, Any]]] = {cat: [] for cat in CATEGORY_ORDER}
-    for item in dataset:
-        buckets.setdefault(str(item.get("category", "other")), []).append(item)
-
-    present_cats = [c for c in CATEGORY_ORDER if buckets.get(c)]
-    base_quota = sample_size // len(present_cats)
-    remainder = sample_size % len(present_cats)
-
-    selected: list[dict[str, Any]] = []
-    for idx, cat in enumerate(present_cats):
-        pool = buckets[cat]
-        quota = min(len(pool), base_quota + (1 if idx < remainder else 0))
-        if quota <= 0:
-            continue
-        if quota == len(pool):
-            selected.extend(pool)
-        else:
-            step = len(pool) / quota
-            for j in range(quota):
-                selected.append(pool[int(j * step)])
-    return selected
+    return stratified_sample_by_category(dataset, sample_size, CATEGORY_ORDER)
 
 
 def run_single_variant(

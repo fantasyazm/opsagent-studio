@@ -193,62 +193,50 @@
   }
 
   /* ===== 加载一键预设 ===== */
+  function renderPresetButtons(containerSel, items, badgeResolver, onClick) {
+    const box = $(containerSel);
+    box.innerHTML = "";
+    (items || []).forEach((item) => {
+      const card = document.createElement("button");
+      card.className = "preset-card";
+      card.innerHTML = `
+        <div class="preset-head">
+          <span class="preset-title">${esc(item.title)}</span>
+          <span class="badge ${badgeResolver(item.badge || "")}">${esc(item.badge)}</span>
+        </div>
+        <div class="preset-desc">${esc(item.description)}</div>
+      `;
+      card.addEventListener("click", () => onClick(item));
+      box.appendChild(card);
+    });
+  }
+
   async function loadPresets() {
     try {
       const res = await fetch("/api/v1/presets");
       const data = await res.json();
 
-      const agentBox = $("#agentPresets");
-      agentBox.innerHTML = "";
-      (data.agent || []).forEach((item) => {
-        const card = document.createElement("button");
-        card.className = "preset-card";
-        const badgeCls =
-          item.badge === "HITL"
-            ? "badge-warn"
-            : item.badge === "SQL AST"
-            ? "badge-danger"
-            : "badge-info";
-        card.innerHTML = `
-          <div class="preset-head">
-            <span class="preset-title">${esc(item.title)}</span>
-            <span class="badge ${badgeCls}">${esc(item.badge)}</span>
-          </div>
-          <div class="preset-desc">${esc(item.description)}</div>
-        `;
-        card.addEventListener("click", () => {
+      renderPresetButtons(
+        "#agentPresets",
+        data.agent,
+        (b) => (b === "HITL" ? "badge-warn" : b === "SQL AST" ? "badge-danger" : "badge-info"),
+        (item) => {
           $("#agentQueryInput").value = item.query;
           runAgentStream();
-        });
-        agentBox.appendChild(card);
-      });
+        }
+      );
 
-      const ragBox = $("#ragPresets");
-      ragBox.innerHTML = "";
-      (data.rag || []).forEach((item) => {
-        const card = document.createElement("button");
-        card.className = "preset-card";
-        const badgeCls =
-          item.badge.includes("REFUSAL")
-            ? "badge-danger"
-            : item.badge.includes("DEGRADE")
-            ? "badge-warn"
-            : "badge-info";
-        card.innerHTML = `
-          <div class="preset-head">
-            <span class="preset-title">${esc(item.title)}</span>
-            <span class="badge ${badgeCls}">${esc(item.badge)}</span>
-          </div>
-          <div class="preset-desc">${esc(item.description)}</div>
-        `;
-        card.addEventListener("click", () => {
+      renderPresetButtons(
+        "#ragPresets",
+        data.rag,
+        (b) => (b.includes("REFUSAL") ? "badge-danger" : b.includes("DEGRADE") ? "badge-warn" : "badge-info"),
+        (item) => {
           $("#ragQuestionInput").value = item.question;
           $("#ragSimTimeout").checked = Boolean(item.simulate_rerank_timeout);
           $("#ragVariant").value = "full";
           runRagStream();
-        });
-        ragBox.appendChild(card);
-      });
+        }
+      );
     } catch (e) {
       toast(`加载预设失败: ${e.message}`, "error");
     }
@@ -613,14 +601,7 @@
       items.forEach((item) => {
         const div = document.createElement("div");
         div.className = "approval-item";
-        const stCls =
-          item.status === "EXECUTED"
-            ? "badge-success"
-            : item.status === "PENDING"
-            ? "badge-warn"
-            : item.status === "REJECTED"
-            ? "badge-danger"
-            : "badge-info";
+        const stCls = hitlStatusBadgeClass(item.status);
         div.innerHTML = `
           <div class="approval-top">
             <span class="approval-action">${esc(item.action)} · ${esc(item.target_service)}</span>
@@ -901,7 +882,7 @@
         const rows = [];
         if (b1) rows.push({ name: "B1 Naive Dense", val: b1[m.key], cls: m.lowerBetter ? "danger" : "b1" });
         if (b2) rows.push({ name: "B2 Hybrid RRF", val: b2[m.key], cls: m.lowerBetter ? "danger" : "b2" });
-        rows.push({ name: "Full System", val: full[m.key], cls: m.lowerBetter ? "full" : "full" });
+        rows.push({ name: "Full System", val: full[m.key], cls: "full" });
         return `
           <div class="chart-metric">
             <div class="chart-metric-title">${m.label}</div>

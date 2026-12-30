@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import re
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -10,6 +12,30 @@ from typing import Any
 from openai import AsyncOpenAI, OpenAI
 
 from opsagent.config import Settings, get_settings
+
+_CODE_FENCE_HEAD_RE = re.compile(r"^```(?:json)?\s*", flags=re.IGNORECASE)
+_CODE_FENCE_TAIL_RE = re.compile(r"\s*```$")
+_JSON_OBJ_RE = re.compile(r"\{.*\}", flags=re.DOTALL)
+
+
+def extract_json_object(raw: str) -> dict[str, Any]:
+    """从大模型文本中稳健提取 JSON 对象（兼容 ```json 包裹或前后说明文字）。"""
+    text = raw.strip()
+    if text.startswith("```"):
+        text = _CODE_FENCE_HEAD_RE.sub("", text)
+        text = _CODE_FENCE_TAIL_RE.sub("", text).strip()
+    try:
+        obj = json.loads(text)
+        if isinstance(obj, dict):
+            return obj
+    except json.JSONDecodeError:
+        pass
+    m = _JSON_OBJ_RE.search(text)
+    if m:
+        obj = json.loads(m.group(0))
+        if isinstance(obj, dict):
+            return obj
+    raise ValueError("未能从模型输出中解析合法 JSON 对象")
 
 
 @dataclass
@@ -65,6 +91,43 @@ class LLMClient:
             models.append(self.settings.llm_fallback_model)
         return models
 
+    @staticmethod
+    def _build_chat_kwargs(
+        model_name: str,
+        messages: list[dict[str, str]],
+        temperature: float,
+        max_tokens: int,
+        response_format: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        kwargs: dict[str, Any] = {
+            "model": model_name,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        if response_format is not None:
+            kwargs["response_format"] = response_format
+        return kwargs
+
+    @staticmethod
+    def _to_llm_response(
+        resp: Any,
+        *,
+        model_name: str,
+        degraded: bool,
+        degrade_reason: str | None,
+    ) -> LLMResponse:
+        content = (resp.choices[0].message.content or "").strip()
+        usage = getattr(resp, "usage", None)
+        return LLMResponse(
+            content=content,
+            model=model_name,
+            tokens_in=int(getattr(usage, "prompt_tokens", 0) or 0),
+            tokens_out=int(getattr(usage, "completion_tokens", 0) or 0),
+            degraded=degraded,
+            degrade_reason=degrade_reason,
+        )
+
     def chat_sync(
         self,
         messages: list[dict[str, str]],
@@ -75,10 +138,9 @@ class LLMClient:
     ) -> LLMResponse:
         """同步版本的指数退避重试与主备模型降级对话请求（避免事件循环嵌套冲突）。"""
         client = self._get_sync_client()
-        models = self._model_candidates()
         last_error: Exception | None = None
 
-        for idx, model_name in enumerate(models):
+        for idx, model_name in enumerate(self._model_candidates()):
             degraded = idx > 0
             degrade_reason = (
                 f"primary_model_failed:{type(last_error).__name__}"
@@ -87,24 +149,13 @@ class LLMClient:
             )
             for attempt in range(self.settings.llm_max_retries + 1):
                 try:
-                    kwargs: dict[str, Any] = {
-                        "model": model_name,
-                        "messages": messages,
-                        "temperature": temperature,
-                        "max_tokens": max_tokens,
-                    }
-                    if response_format is not None:
-                        kwargs["response_format"] = response_format
+                    kwargs = self._build_chat_kwargs(
+                        model_name, messages, temperature, max_tokens, response_format
+                    )
                     resp = client.chat.completions.create(**kwargs)
-                    content = (resp.choices[0].message.content or "").strip()
-                    usage = getattr(resp, "usage", None)
-                    tokens_in = int(getattr(usage, "prompt_tokens", 0) or 0)
-                    tokens_out = int(getattr(usage, "completion_tokens", 0) or 0)
-                    return LLMResponse(
-                        content=content,
-                        model=model_name,
-                        tokens_in=tokens_in,
-                        tokens_out=tokens_out,
+                    return self._to_llm_response(
+                        resp,
+                        model_name=model_name,
                         degraded=degraded,
                         degrade_reason=degrade_reason,
                     )
@@ -128,10 +179,9 @@ class LLMClient:
     ) -> LLMResponse:
         """带指数退避与主备模型降级的异步对话请求。"""
         client = self._get_client()
-        models = self._model_candidates()
-
         last_error: Exception | None = None
-        for idx, model_name in enumerate(models):
+
+        for idx, model_name in enumerate(self._model_candidates()):
             degraded = idx > 0
             degrade_reason = (
                 f"primary_model_failed:{type(last_error).__name__}"
@@ -140,27 +190,16 @@ class LLMClient:
             )
             for attempt in range(self.settings.llm_max_retries + 1):
                 try:
-                    kwargs: dict[str, Any] = {
-                        "model": model_name,
-                        "messages": messages,
-                        "temperature": temperature,
-                        "max_tokens": max_tokens,
-                    }
-                    if response_format is not None:
-                        kwargs["response_format"] = response_format
+                    kwargs = self._build_chat_kwargs(
+                        model_name, messages, temperature, max_tokens, response_format
+                    )
                     resp = await asyncio.wait_for(
                         client.chat.completions.create(**kwargs),
                         timeout=self.settings.llm_timeout_sec,
                     )
-                    content = (resp.choices[0].message.content or "").strip()
-                    usage = getattr(resp, "usage", None)
-                    tokens_in = int(getattr(usage, "prompt_tokens", 0) or 0)
-                    tokens_out = int(getattr(usage, "completion_tokens", 0) or 0)
-                    return LLMResponse(
-                        content=content,
-                        model=model_name,
-                        tokens_in=tokens_in,
-                        tokens_out=tokens_out,
+                    return self._to_llm_response(
+                        resp,
+                        model_name=model_name,
                         degraded=degraded,
                         degrade_reason=degrade_reason,
                     )
@@ -173,15 +212,3 @@ class LLMClient:
                         await asyncio.sleep(0.4 * (2**attempt))
 
         raise RuntimeError(f"主备模型调用均失败: {last_error}") from last_error
-
-    async def embed_texts(self, texts: list[str]) -> list[list[float]]:
-        """异步 OpenAI/DashScope 兼容 Embedding API 封装（同步检索路径由 `ApiDenseEncoder` 处理）。"""
-        client = self._get_client()
-        resp = await asyncio.wait_for(
-            client.embeddings.create(
-                model=self.settings.embedding_model,
-                input=texts,
-            ),
-            timeout=self.settings.llm_timeout_sec,
-        )
-        return [list(item.embedding) for item in resp.data]

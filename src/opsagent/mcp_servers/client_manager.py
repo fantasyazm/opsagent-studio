@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import sys
@@ -66,6 +67,45 @@ TOOL_TO_SERVER: dict[str, str] = {
     for spec in SERVER_REGISTRY.values()
     for tool in spec.tool_names
 }
+
+
+def summarize_tool_result(
+    tool_name: str,
+    result: dict[str, Any],
+    *,
+    sanitize_fallback: bool = True,
+    max_len: int = 240,
+) -> str:
+    """生成用于 Trace 落盘、前端工具卡片与 SSE 推送的紧凑返回摘要。"""
+    if result.get("blocked"):
+        return f"[SQL_AST_BLOCKED] {result.get('error', '危险 SQL 已拦截')}"[:max_len]
+    if not result.get("ok", False):
+        return f"ERROR: {result.get('error', 'unknown')}"[:max_len]
+    if tool_name == "search_logs":
+        return (
+            f"命中 {result.get('total_matched', 0)} 条日志，"
+            f"错误码={result.get('error_code_counts') or {}}，"
+            f"P95={result.get('p95_latency_ms', 0)}ms"
+        )
+    if tool_name == "query_readonly_sql":
+        return f"只读 SQL 通过 AST 校验，返回 {result.get('row_count', 0)} 行"
+    if tool_name == "probe_service_status":
+        return (
+            f"服务={result.get('service', '')} 状态={result.get('health_status', 'UNKNOWN')} "
+            f"异常数={len(result.get('anomalies') or [])}"
+        )
+    if tool_name == "query_runbook_rag":
+        return (
+            f"召回 {len(result.get('citations') or [])} 条引用，"
+            f"置信度={result.get('confidence', 0.0)}，拒答={result.get('refused', False)}"
+        )
+    if tool_name == "execute_remediation_action":
+        return (
+            f"审批单={result.get('approval_id', '')} 状态={result.get('status', '')} "
+            f"execution_count={result.get('execution_count', 0)}"
+        )
+    payload = sanitize_trace_value(result) if sanitize_fallback else result
+    return json.dumps(payload, ensure_ascii=False)[:max_len]
 
 
 def _parse_mcp_call_result(result: Any) -> dict[str, Any]:
@@ -197,9 +237,6 @@ class MCPToolManager:
         """为测试注入自定义工具替身（例如模拟工具连续报错触发死循环熔断）。"""
         self._overrides[tool_name] = fn
 
-    def clear_overrides(self) -> None:
-        self._overrides.clear()
-
     def list_registered_tools(self) -> list[dict[str, Any]]:
         """列出全部已注册的 MCP Server 与工具清单。"""
         items: list[dict[str, Any]] = []
@@ -302,84 +339,49 @@ class MCPToolManager:
                 timeout=eff_timeout,
             )
 
-        def _record_audit(res: dict[str, Any], latency_ms: float) -> None:
-            self.audit_log.append(
-                {
-                    "tool_name": tool_name,
-                    "server_name": server_name,
-                    "arguments": args,
-                    "ok": bool(res.get("ok", False)),
-                    "blocked": bool(res.get("blocked", False)),
-                    "latency_ms": latency_ms,
-                    "error": res.get("error"),
-                }
-            )
-
-        def _summarize_output(res: dict[str, Any]) -> str:
-            if res.get("blocked"):
-                return f"[SQL_AST_BLOCKED] {res.get('error', '危险 SQL 已拦截')}"[:240]
-            if not res.get("ok", False):
-                return f"ERROR: {res.get('error', 'unknown')}"[:240]
-            if tool_name == "search_logs":
-                return (
-                    f"命中 {res.get('total_matched', 0)} 条日志，"
-                    f"错误码={res.get('error_code_counts') or {}}，"
-                    f"P95={res.get('p95_latency_ms', 0)}ms"
-                )
-            if tool_name == "query_readonly_sql":
-                return f"只读 SQL 通过 AST 校验，返回 {res.get('row_count', 0)} 行"
-            if tool_name == "probe_service_status":
-                return (
-                    f"服务={res.get('service', '')} 状态={res.get('health_status', 'UNKNOWN')} "
-                    f"异常数={len(res.get('anomalies') or [])}"
-                )
-            if tool_name == "query_runbook_rag":
-                return (
-                    f"召回 {len(res.get('citations') or [])} 条引用，"
-                    f"置信度={res.get('confidence', 0.0)}，拒答={res.get('refused', False)}"
-                )
-            if tool_name == "execute_remediation_action":
-                return (
-                    f"审批单={res.get('approval_id', '')} 状态={res.get('status', '')} "
-                    f"execution_count={res.get('execution_count', 0)}"
-                )
-            return json.dumps(sanitize_trace_value(res), ensure_ascii=False)[:240]
-
-        if trace is not None:
-            safe_args = sanitize_trace_value(args)
-            with trace.span(
+        span_cm = (
+            trace.span(
                 f"mcp:{tool_name}",
                 "mcp_tool",
                 {
                     "tool_name": tool_name,
                     "server": server_name,
                     "transport": self.transport,
-                    "input_summary": json.dumps(safe_args, ensure_ascii=False)[:320],
+                    "input_summary": json.dumps(sanitize_trace_value(args), ensure_ascii=False)[:320],
                 },
-            ) as sp:
-                try:
-                    result = await _execute()
-                except asyncio.TimeoutError:
-                    result = {
-                        "ok": False,
-                        "error": f"MCP 工具 `{tool_name}` 执行超时（>{eff_timeout}s）",
-                        "timeout": True,
-                    }
+            )
+            if trace is not None
+            else contextlib.nullcontext(None)
+        )
+
+        with span_cm as sp:
+            try:
+                result = await _execute()
+            except asyncio.TimeoutError:
+                result = {
+                    "ok": False,
+                    "error": f"MCP 工具 `{tool_name}` 执行超时（>{eff_timeout}s）",
+                    "timeout": True,
+                }
+                if sp is not None:
                     sp.status = "error"
                     sp.error_type = "TimeoutError"
-                except Exception as exc:  # noqa: BLE001
-                    result = {
-                        "ok": False,
-                        "error": f"MCP 工具 `{tool_name}` 调用异常: {exc}",
-                    }
+            except Exception as exc:  # noqa: BLE001
+                result = {
+                    "ok": False,
+                    "error": f"MCP 工具 `{tool_name}` 调用异常: {exc}",
+                }
+                if sp is not None:
                     sp.status = "error"
                     sp.error_type = type(exc).__name__
-                else:
-                    if not result.get("ok", False):
-                        sp.status = "error"
-                        sp.error_type = "SQLGuardrailBlocked" if result.get("blocked") else "ToolError"
+            else:
+                if sp is not None and not result.get("ok", False):
+                    sp.status = "error"
+                    sp.error_type = "SQLGuardrailBlocked" if result.get("blocked") else "ToolError"
+
+            if sp is not None:
                 sp.attributes["blocked"] = bool(result.get("blocked", False))
-                sp.attributes["output_summary"] = _summarize_output(result)
+                sp.attributes["output_summary"] = summarize_tool_result(tool_name, result)
                 if tool_name == "query_runbook_rag" and isinstance(result, dict):
                     cits = [str(c) for c in (result.get("citations") or [])]
                     if cits:
@@ -399,23 +401,20 @@ class MCPToolManager:
                             for ev in ev_list[:5]
                             if isinstance(ev, dict)
                         ]
-                latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
-                _record_audit(result, latency_ms)
-                return result
 
-        try:
-            result = await _execute()
-        except asyncio.TimeoutError:
-            result = {
-                "ok": False,
-                "error": f"MCP 工具 `{tool_name}` 执行超时（>{eff_timeout}s）",
-                "timeout": True,
-            }
-        except Exception as exc:  # noqa: BLE001
-            result = {"ok": False, "error": f"MCP 工具 `{tool_name}` 调用异常: {exc}"}
-        latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
-        _record_audit(result, latency_ms)
-        return result
+            latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            self.audit_log.append(
+                {
+                    "tool_name": tool_name,
+                    "server_name": server_name,
+                    "arguments": args,
+                    "ok": bool(result.get("ok", False)),
+                    "blocked": bool(result.get("blocked", False)),
+                    "latency_ms": latency_ms,
+                    "error": result.get("error"),
+                }
+            )
+            return result
 
     def call_tool(
         self,

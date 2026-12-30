@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import re
 import time
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -16,7 +15,7 @@ from pydantic import BaseModel, Field
 from opsagent.config import Settings, get_settings
 from opsagent.core.schemas import DocumentChunk, RAGAnswer, RetrievedChunk
 from opsagent.core.tracing import TraceRecorder
-from opsagent.llm.client import LLMClient
+from opsagent.llm.client import LLMClient, extract_json_object
 from opsagent.llm.replay import DeterministicReplayEngine
 from opsagent.rag_engine.backends import (
     ApiDenseEncoder,
@@ -44,26 +43,6 @@ class _LiveRAGDraftSchema(BaseModel):
     answer: str = Field(..., min_length=1)
     citations: list[str] = Field(default_factory=list)
     confidence: float = Field(default=0.75, ge=0.0, le=1.0)
-
-
-def _extract_json_object(raw: str) -> dict[str, Any]:
-    """从大模型文本中稳健提取 JSON 对象（兼容 ```json 包裹或前后说明文字）。"""
-    text = raw.strip()
-    if text.startswith("```"):
-        text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE)
-        text = re.sub(r"\s*```$", "", text).strip()
-    try:
-        obj = json.loads(text)
-        if isinstance(obj, dict):
-            return obj
-    except json.JSONDecodeError:
-        pass
-    m = re.search(r"\{.*\}", text, flags=re.DOTALL)
-    if m:
-        obj = json.loads(m.group(0))
-        if isinstance(obj, dict):
-            return obj
-    raise ValueError("未能从模型输出中解析合法 JSON 对象")
 
 
 class RAGPipeline:
@@ -129,15 +108,8 @@ class RAGPipeline:
             return 512
         return self.settings.embedding_dimensions
 
-    def check_cache_compatibility(self) -> tuple[bool, str | None]:
-        """检查本地索引缓存与当前 Embedding 后端/模型/维度配置是否兼容，不兼容时返回重建提示。"""
-        if not self.cache_path.exists():
-            return True, None
-        try:
-            raw = json.loads(self.cache_path.read_text(encoding="utf-8"))
-        except Exception:  # noqa: BLE001
-            return False, "检测到索引缓存文件损坏，请重建索引（build_index(force=True) 或 POST /api/v1/rag/ingest）。"
-
+    def _check_cache_payload_compatibility(self, raw: Any) -> tuple[bool, str | None]:
+        """校验已解析的索引缓存载荷是否与当前 Embedding 后端/模型/维度兼容。"""
         cur_backend = self.settings.embedding_backend
         cur_model = self._effective_embedding_model_id()
         cur_dim = self._expected_embedding_dim()
@@ -195,6 +167,16 @@ class RAGPipeline:
             )
         return True, None
 
+    def check_cache_compatibility(self) -> tuple[bool, str | None]:
+        """检查本地索引缓存与当前 Embedding 后端/模型/维度配置是否兼容，不兼容时返回重建提示。"""
+        if not self.cache_path.exists():
+            return True, None
+        try:
+            raw = json.loads(self.cache_path.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            return False, "检测到索引缓存文件损坏，请重建索引（build_index(force=True) 或 POST /api/v1/rag/ingest）。"
+        return self._check_cache_payload_compatibility(raw)
+
     def build_index(
         self,
         *,
@@ -204,7 +186,13 @@ class RAGPipeline:
         """构建或加载持久化分块/向量索引，返回分块总数。"""
         self.last_index_notice = None
         if not force and self.cache_path.exists():
-            compatible, hint = self.check_cache_compatibility()
+            raw: Any = None
+            try:
+                raw = json.loads(self.cache_path.read_text(encoding="utf-8"))
+                compatible, hint = self._check_cache_payload_compatibility(raw)
+            except Exception:  # noqa: BLE001
+                compatible = False
+                hint = "检测到索引缓存文件损坏，请重建索引（build_index(force=True) 或 POST /api/v1/rag/ingest）。"
             if not compatible:
                 self.last_index_notice = hint
                 if not auto_rebuild_on_dim_change:
@@ -213,7 +201,6 @@ class RAGPipeline:
                     )
             else:
                 try:
-                    raw = json.loads(self.cache_path.read_text(encoding="utf-8"))
                     if isinstance(raw, list):
                         raw_chunks = raw
                         precomputed = None
@@ -377,7 +364,7 @@ class RAGPipeline:
     ) -> dict[str, Any]:
         raw = resp.content.strip()
         try:
-            obj = _extract_json_object(raw)
+            obj = extract_json_object(raw)
             validated = _LiveRAGDraftSchema.model_validate(obj)
             cits = [str(c).strip() for c in validated.citations if str(c).strip()]
             if not cits and retrieved:
@@ -447,6 +434,43 @@ class RAGPipeline:
     def _should_use_live(self, mode: str | None) -> bool:
         eff_mode = mode or self.settings.llm_mode
         return eff_mode == "live" and bool(self.settings.effective_api_key())
+
+    def _make_refusal_answer(
+        self,
+        *,
+        refusal_reason: str | None,
+        intent: str,
+        rewritten: str,
+        degraded: bool,
+        degrade_reason: str | None,
+        trace_id: str,
+        use_live: bool,
+        retrieved: list[RetrievedChunk],
+    ) -> RAGAnswer:
+        return RAGAnswer(
+            answer=f"抱歉，当前运维知识库中未检索到足够依据回答该问题（{refusal_reason}）。请补充相关运维手册或确认问题范围后再试。",
+            citations=[],
+            confidence=0.0,
+            refused=True,
+            refusal_reason=refusal_reason,
+            intent=intent,
+            rewritten_query=rewritten,
+            degraded=degraded,
+            degrade_reason=degrade_reason,
+            trace_id=trace_id,
+            mode="live" if use_live else "replay",
+            evidence=self._build_evidence_payload(retrieved[:3]),
+        )
+
+    def _record_generation_usage(self, sp_gen: Any, draft: dict[str, Any], *, use_live: bool) -> None:
+        sp_gen.tokens_in = int(draft.get("tokens_in", 0))
+        sp_gen.tokens_out = int(draft.get("tokens_out", 0))
+        self.last_usage = {
+            "tokens_in": sp_gen.tokens_in,
+            "tokens_out": sp_gen.tokens_out,
+            "model": str(draft.get("model", "deterministic-replay" if not use_live else self.settings.llm_model)),
+            "llm_degraded": bool(draft.get("llm_degraded", False)),
+        }
 
     def query(
         self,
@@ -547,19 +571,15 @@ class RAGPipeline:
                             "llm_ms": 0.0,
                             "total_ms": round((time.perf_counter() - t_query_start) * 1000.0, 2),
                         }
-                        return RAGAnswer(
-                            answer=f"抱歉，当前运维知识库中未检索到足够依据回答该问题（{refusal_reason}）。请补充相关运维手册或确认问题范围后再试。",
-                            citations=[],
-                            confidence=0.0,
-                            refused=True,
+                        return self._make_refusal_answer(
                             refusal_reason=refusal_reason,
                             intent=intent,
-                            rewritten_query=rewritten,
+                            rewritten=rewritten,
                             degraded=degraded,
                             degrade_reason=degrade_reason,
                             trace_id=tracer.trace_id,
-                            mode="live" if use_live else "replay",
-                            evidence=self._build_evidence_payload(retrieved[:3]),
+                            use_live=use_live,
+                            retrieved=retrieved,
                         )
 
             # Step 4: 答案生成（支持 live / replay 及测试注入 override_draft）
@@ -585,14 +605,7 @@ class RAGPipeline:
                         use_parent_context=use_parent,
                     )
                 llm_ms = round((time.perf_counter() - t_llm_start) * 1000.0, 2)
-                sp_gen.tokens_in = int(draft.get("tokens_in", 0))
-                sp_gen.tokens_out = int(draft.get("tokens_out", 0))
-                self.last_usage = {
-                    "tokens_in": sp_gen.tokens_in,
-                    "tokens_out": sp_gen.tokens_out,
-                    "model": str(draft.get("model", "deterministic-replay" if not use_live else self.settings.llm_model)),
-                    "llm_degraded": bool(draft.get("llm_degraded", False)),
-                }
+                self._record_generation_usage(sp_gen, draft, use_live=use_live)
 
             # Step 5: Citation 溯源核验与纠错（仅 Full 模式强制核验修复）
             raw_citations = [str(c) for c in draft.get("citations", [])]
@@ -787,19 +800,15 @@ class RAGPipeline:
                     if refused:
                         sp_ref.attributes["refusal_reason"] = refusal_reason
                 if refused:
-                    answer_obj = RAGAnswer(
-                        answer=f"抱歉，当前运维知识库中未检索到足够依据回答该问题（{refusal_reason}）。请补充相关运维手册或确认问题范围后再试。",
-                        citations=[],
-                        confidence=0.0,
-                        refused=True,
+                    answer_obj = self._make_refusal_answer(
                         refusal_reason=refusal_reason,
                         intent=intent,
-                        rewritten_query=rewritten,
+                        rewritten=rewritten,
                         degraded=degraded,
                         degrade_reason=degrade_reason,
                         trace_id=tracer.trace_id,
-                        mode="live" if use_live else "replay",
-                        evidence=self._build_evidence_payload(retrieved[:3]),
+                        use_live=use_live,
+                        retrieved=retrieved,
                     )
                     yield {"event": "answer", "data": {"text": answer_obj.answer, "refused": True, "refusal_reason": refusal_reason}}
                     yield {"event": "citation", "data": {"citations": [], "evidence": answer_obj.evidence}}
@@ -822,14 +831,7 @@ class RAGPipeline:
                         retrieved,
                         use_parent_context=use_parent,
                     )
-                sp_gen.tokens_in = int(draft.get("tokens_in", 0))
-                sp_gen.tokens_out = int(draft.get("tokens_out", 0))
-                self.last_usage = {
-                    "tokens_in": sp_gen.tokens_in,
-                    "tokens_out": sp_gen.tokens_out,
-                    "model": str(draft.get("model", "deterministic-replay" if not use_live else self.settings.llm_model)),
-                    "llm_degraded": bool(draft.get("llm_degraded", False)),
-                }
+                self._record_generation_usage(sp_gen, draft, use_live=use_live)
 
             with tracer.span("citation_validation", "guardrails") as sp_cit:
                 check = validate_and_repair_citations([str(c) for c in draft.get("citations", [])], retrieved)

@@ -372,8 +372,7 @@ code, pre, .mono-tag {
 }
 
 .inline-field input,
-.inline-field select,
-.trace-toolbar select {
+.inline-field select {
   background: var(--bg-subtle);
   border: 1px solid var(--border-color);
   color: var(--text-primary);

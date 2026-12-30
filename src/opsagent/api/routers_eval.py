@@ -10,7 +10,6 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from opsagent.api.deps import AppServices, get_services
-from opsagent.core.schemas import TraceSpan
 from opsagent.core.tracing import (
     TRACE_ID_PATTERN,
     TraceRecorder,
@@ -61,8 +60,7 @@ def _parse_iso(ts: str | None) -> float | None:
         return None
 
 
-def _derive_overall_status(spans: list[TraceSpan]) -> str:
-    statuses = {s.status for s in spans}
+def _derive_overall_status(statuses: set[str]) -> str:
     if "interrupted" in statuses:
         return "interrupted"
     if "error" in statuses:
@@ -72,19 +70,20 @@ def _derive_overall_status(spans: list[TraceSpan]) -> str:
     return "ok"
 
 
-def _compute_span_depths(spans: list[TraceSpan]) -> dict[str, int]:
+def _compute_span_depths(spans: list[dict[str, Any]]) -> dict[str, int]:
     """根据 parent_id 计算每个 Span 在调用树中的嵌套深度（防环保护）。"""
-    parent_map = {s.span_id: s.parent_id for s in spans}
+    parent_map = {str(s.get("span_id", "")): s.get("parent_id") for s in spans}
     depths: dict[str, int] = {}
     for sp in spans:
+        sid = str(sp.get("span_id", ""))
         depth = 0
-        cur = sp.parent_id
-        visited: set[str] = {sp.span_id}
+        cur = sp.get("parent_id")
+        visited: set[str] = {sid}
         while cur and cur in parent_map and cur not in visited and depth < 12:
             visited.add(cur)
             depth += 1
             cur = parent_map.get(cur)
-        depths[sp.span_id] = depth
+        depths[sid] = depth
     return depths
 
 
@@ -193,46 +192,61 @@ async def list_traces(
     items: list[dict[str, Any]] = []
     for tid, path in files:
         try:
-            spans = TraceRecorder.load_trace(tid, traces_dir=tdir)
+            spans = TraceRecorder.load_trace_dicts_from_path(tid, path)
         except Exception:  # noqa: BLE001
             continue
         if not spans:
             continue
-        root = next((s for s in spans if s.parent_id is None), spans[0])
-        overall_status = _derive_overall_status(spans)
+        root = next((s for s in spans if s.get("parent_id") is None), spans[0])
+        overall_status = _derive_overall_status({str(s.get("status", "ok")) for s in spans})
         if st_filter and overall_status != st_filter:
             continue
 
-        root_name = sanitize_trace_string(root.name)
-        if q_low and q_low not in tid.lower() and q_low not in root_name.lower() and q_low not in root.component.lower():
+        root_name = sanitize_trace_string(str(root.get("name", "")))
+        root_comp = str(root.get("component", ""))
+        if q_low and q_low not in tid.lower() and q_low not in root_name.lower() and q_low not in root_comp.lower():
             continue
 
-        tool_count = sum(
-            1 for s in spans if s.component == "mcp_tool" or s.name.startswith("mcp:")
-        )
+        tool_count = 0
         cit_set: set[str] = set()
+        max_lat = 0.0
+        tokens_in = 0
+        tokens_out = 0
         for s in spans:
-            raw_c = s.attributes.get("citations") if isinstance(s.attributes, dict) else None
-            if isinstance(raw_c, list):
-                cit_set.update(str(c) for c in raw_c if str(c).strip())
+            comp = s.get("component")
+            sname = str(s.get("name", ""))
+            if comp == "mcp_tool" or sname.startswith("mcp:"):
+                tool_count += 1
+            attrs = s.get("attributes")
+            if isinstance(attrs, dict):
+                raw_c = attrs.get("citations")
+                if isinstance(raw_c, list):
+                    for c in raw_c:
+                        cs = str(c).strip()
+                        if cs:
+                            cit_set.add(cs)
+            lat = float(s.get("latency_ms", 0.0) or 0.0)
+            if lat > max_lat:
+                max_lat = lat
+            tokens_in += int(s.get("tokens_in", 0) or 0)
+            tokens_out += int(s.get("tokens_out", 0) or 0)
 
+        root_attrs = root.get("attributes") if isinstance(root.get("attributes"), dict) else {}
         items.append(
             {
                 "trace_id": tid,
                 "format": path.suffix.lstrip(".").lower(),
                 "root_name": root_name,
-                "component": root.component,
-                "start_time": spans[0].start_time,
-                "total_latency_ms": round(
-                    max((s.latency_ms for s in spans), default=0.0), 2
-                ),
+                "component": root_comp,
+                "start_time": str(spans[0].get("start_time", "")),
+                "total_latency_ms": round(max_lat, 2),
                 "span_count": len(spans),
                 "tool_count": tool_count,
                 "citation_count": len(cit_set),
-                "tokens_in": sum(s.tokens_in for s in spans),
-                "tokens_out": sum(s.tokens_out for s in spans),
+                "tokens_in": tokens_in,
+                "tokens_out": tokens_out,
                 "status": overall_status,
-                "mode": sanitize_trace_string(str(root.attributes.get("mode", "replay"))),
+                "mode": sanitize_trace_string(str(root_attrs.get("mode", "replay"))),
             }
         )
         if len(items) >= limit:
@@ -251,50 +265,83 @@ async def get_trace_detail(
         raise HTTPException(status_code=400, detail="非法 trace_id 格式")
 
     try:
-        spans = TraceRecorder.load_trace(trace_id, traces_dir=services.traces_dir)
+        path = TraceRecorder._resolve_safe_trace_path(trace_id, traces_dir=services.traces_dir)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    if not spans:
+    if path is None:
         raise HTTPException(status_code=404, detail=f"未找到 Trace 记录: {trace_id}")
 
-    ordered = sorted(spans, key=lambda s: s.start_time)
+    try:
+        raw_spans = TraceRecorder.load_trace_dicts_from_path(trace_id, path)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail=f"Trace 解析失败: {type(exc).__name__}") from exc
+
+    if not raw_spans:
+        raise HTTPException(status_code=404, detail=f"未找到 Trace 记录: {trace_id}")
+
+    ordered = sorted(raw_spans, key=lambda s: str(s.get("start_time", "")))
     depths = _compute_span_depths(ordered)
-    start_ts_list = [_parse_iso(s.start_time) for s in ordered]
+    start_ts_list = [_parse_iso(s.get("start_time")) for s in ordered]
     valid_starts = [t for t in start_ts_list if t is not None]
     min_start = min(valid_starts) if valid_starts else 0.0
 
     span_dicts: list[dict[str, Any]] = []
     max_end_offset = 0.0
+    statuses: set[str] = set()
+    total_tokens_in = 0
+    total_tokens_out = 0
     for sp, st_ms in zip(ordered, start_ts_list, strict=True):
+        latency_ms = float(sp.get("latency_ms", 0.0) or 0.0)
         offset_ms = round(max(0.0, (st_ms - min_start) if st_ms is not None else 0.0), 2)
-        end_offset = round(offset_ms + float(sp.latency_ms), 2)
-        max_end_offset = max(max_end_offset, end_offset)
-        d = sp.model_dump()
-        d["name"] = sanitize_trace_string(str(d.get("name", "")))
-        if d.get("error_type"):
-            d["error_type"] = sanitize_trace_string(str(d["error_type"]))
-        d["attributes"] = sanitize_trace_value(d.get("attributes") or {})
-        d["offset_ms"] = offset_ms
-        d["end_offset_ms"] = end_offset
-        d["depth"] = depths.get(sp.span_id, 0)
-        span_dicts.append(d)
+        end_offset = round(offset_ms + latency_ms, 2)
+        if end_offset > max_end_offset:
+            max_end_offset = end_offset
+        st_val = str(sp.get("status", "ok"))
+        statuses.add(st_val)
+        t_in = int(sp.get("tokens_in", 0) or 0)
+        t_out = int(sp.get("tokens_out", 0) or 0)
+        total_tokens_in += t_in
+        total_tokens_out += t_out
+        err_type = sp.get("error_type")
+        span_id = str(sp.get("span_id", ""))
+        span_dicts.append(
+            {
+                "trace_id": str(sp.get("trace_id") or trace_id),
+                "span_id": span_id,
+                "parent_id": sp.get("parent_id"),
+                "name": sanitize_trace_string(str(sp.get("name", ""))),
+                "component": str(sp.get("component", "")),
+                "start_time": str(sp.get("start_time", "")),
+                "end_time": sp.get("end_time"),
+                "latency_ms": latency_ms,
+                "tokens_in": t_in,
+                "tokens_out": t_out,
+                "status": st_val,
+                "error_type": sanitize_trace_string(str(err_type)) if err_type else None,
+                "attributes": sanitize_trace_value(sp.get("attributes") or {}),
+                "offset_ms": offset_ms,
+                "end_offset_ms": end_offset,
+                "depth": depths.get(span_id, 0),
+            }
+        )
 
-    root = next((s for s in ordered if s.parent_id is None), ordered[0])
+    root = next((s for s in ordered if s.get("parent_id") is None), ordered[0])
+    root_attrs = root.get("attributes") if isinstance(root.get("attributes"), dict) else {}
     tool_calls, citations, evidence_snippets = _extract_replay_artifacts(span_dicts)
     total_duration_ms = round(max(max_end_offset, 1.0), 2)
 
     return {
         "trace_id": trace_id,
-        "root_name": sanitize_trace_string(root.name),
-        "component": root.component,
-        "status": _derive_overall_status(ordered),
-        "mode": sanitize_trace_string(str(root.attributes.get("mode", "replay"))),
-        "start_time": ordered[0].start_time,
+        "root_name": sanitize_trace_string(str(root.get("name", ""))),
+        "component": str(root.get("component", "")),
+        "status": _derive_overall_status(statuses),
+        "mode": sanitize_trace_string(str(root_attrs.get("mode", "replay"))),
+        "start_time": str(ordered[0].get("start_time", "")),
         "span_count": len(span_dicts),
         "total_duration_ms": total_duration_ms,
-        "tokens_in": sum(s.tokens_in for s in ordered),
-        "tokens_out": sum(s.tokens_out for s in ordered),
+        "tokens_in": total_tokens_in,
+        "tokens_out": total_tokens_out,
         "spans": span_dicts,
         "tool_calls": tool_calls,
         "citations": citations,

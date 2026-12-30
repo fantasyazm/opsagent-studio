@@ -18,6 +18,9 @@ STOPWORDS = {
 }
 
 TECH_CODE_RE = re.compile(r"[A-Za-z][A-Za-z0-9_\-\.]{1,}|ERR[-_][A-Z0-9]+|\b\d{3,4}\b")
+_NON_WORD_RE = re.compile(r"[\W_]+")
+_MD_SEP_CELL_RE = re.compile(r":?-{2,}:?")
+_SENTENCE_SPLIT_RE = re.compile(r"[\n。！？]+")
 
 
 def extract_query_terms(text: str) -> list[str]:
@@ -33,7 +36,7 @@ def extract_query_terms(text: str) -> list[str]:
         tok_clean = tok.strip().lower()
         if len(tok_clean) < 2 or tok_clean in STOPWORDS:
             continue
-        if re.fullmatch(r"[\W_]+", tok_clean):
+        if _NON_WORD_RE.fullmatch(tok_clean):
             continue
         if tok_clean not in seen:
             seen.add(tok_clean)
@@ -49,7 +52,7 @@ def _parse_markdown_table(text: str) -> tuple[list[str], list[list[str]]]:
     rows: list[list[str]] = []
     for ln in lines:
         cells = [c.strip() for c in ln.strip("|").split("|")]
-        if all(re.fullmatch(r":?-{2,}:?", c or "") for c in cells):
+        if all(_MD_SEP_CELL_RE.fullmatch(c or "") for c in cells):
             continue
         rows.append(cells)
     if not rows:
@@ -144,7 +147,7 @@ class DeterministicReplayEngine:
             # 非表格正文按句子/列表项精细抽取（跳过纯 Markdown 标题行）
             raw_lines = [
                 ln.strip(" -*•\t")
-                for ln in re.split(r"[\n。！？]+", ctx_text)
+                for ln in _SENTENCE_SPLIT_RE.split(ctx_text)
                 if len(ln.strip()) >= 8 and not ln.strip().startswith("#")
             ]
             scored_lines: list[tuple[float, int, str]] = []
@@ -202,15 +205,3 @@ class DeterministicReplayEngine:
             "citations": used_chunk_ids,
             "confidence": confidence,
         }
-
-    def plan_agent_step(self, state: dict[str, Any]) -> dict[str, Any]:
-        """为 M2 Multi-Agent 编排预留的离线确定性决策接口。"""
-        step_count = int(state.get("step_count", 0))
-        completed_nodes = set(state.get("completed_nodes", []))
-        for candidate in ("log_analyst", "metric_diagnostician", "runbook_retriever", "remediation_planner"):
-            if candidate not in completed_nodes:
-                return {
-                    "next_node": candidate,
-                    "reason": f"replay_schedule_step_{step_count + 1}",
-                }
-        return {"next_node": "FINISH", "reason": "all_specialists_completed"}

@@ -202,11 +202,6 @@ class Settings(BaseSettings):
 
     @computed_field
     @property
-    def rag_cache_path(self) -> Path:
-        return self.runtime_dir / "rag_index_cache.json"
-
-    @computed_field
-    @property
     def reports_dir(self) -> Path:
         return self.project_root / self.reports_rel_dir
 
@@ -259,10 +254,6 @@ class Settings(BaseSettings):
         ):
             return DASHSCOPE_RERANK_URL
         return f"{base}/rerank"
-
-    def is_live_ready(self) -> bool:
-        """检查是否满足真实大模型调用条件。"""
-        return self.llm_mode == "live" and bool(self.effective_api_key())
 
 
 @lru_cache(maxsize=1)

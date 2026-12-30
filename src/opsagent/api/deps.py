@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+import json
 from pathlib import Path
 from typing import Any
 
@@ -61,12 +62,6 @@ class AppServices:
         # 预热默认 full RAG 索引（已缓存时毫秒级加载）
         self.get_rag_pipeline("full").ensure_ready()
         self._initialized = True
-
-    def _effective_settings_for_trace(self) -> Settings:
-        if self.traces_dir == self.settings.traces_dir:
-            return self.settings
-        # 复制配置以保持隔离（不修改全局缓存）
-        return self.settings
 
     def get_rag_pipeline(self, variant: RAGVariant = "full") -> RAGPipeline:
         if variant not in self._rag_pipelines:
@@ -181,6 +176,12 @@ def verify_live_mode_auth(
     effective_mode = requested_mode or services.settings.llm_mode
     if effective_mode == "live":
         verify_api_token_if_configured(request, services)
+
+
+def format_sse(event: str, data: Any) -> str:
+    """将结构化事件对象编码为标准 SSE 文本帧。"""
+    payload = json.dumps(data, ensure_ascii=False)
+    return f"event: {event}\ndata: {payload}\n\n"
 
 
 def safe_sse_error_payload(exc: Exception) -> dict[str, str]:

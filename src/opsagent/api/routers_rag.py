@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Request
@@ -12,6 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from opsagent.api.deps import (
     AppServices,
+    format_sse,
     get_services,
     require_api_token,
     safe_sse_error_payload,
@@ -63,11 +63,6 @@ class RAGQueryRequest(BaseModel):
                     f"history[{idx}].content 超过最大长度限制（{MAX_HISTORY_CONTENT_CHARS} 字符）。"
                 )
         return value
-
-
-def _format_sse(event: str, data: Any) -> str:
-    payload = json.dumps(data, ensure_ascii=False)
-    return f"event: {event}\ndata: {payload}\n\n"
 
 
 @router.post("/ingest", dependencies=[Depends(require_api_token)])
@@ -136,9 +131,9 @@ async def rag_query_stream(
             ):
                 if await request.is_disconnected():
                     break
-                yield _format_sse(str(item.get("event", "message")), item.get("data"))
+                yield format_sse(str(item.get("event", "message")), item.get("data"))
         except Exception as exc:  # noqa: BLE001
-            yield _format_sse("error", safe_sse_error_payload(exc))
+            yield format_sse("error", safe_sse_error_payload(exc))
 
     return StreamingResponse(
         _event_generator(),

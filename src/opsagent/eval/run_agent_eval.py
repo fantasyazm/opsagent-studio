@@ -18,6 +18,7 @@ from typing import Any
 
 from opsagent.config import Settings
 from opsagent.eval.build_agent_dataset import save_ops_incidents_54
+from opsagent.eval.metrics import stratified_sample_by_category
 from opsagent.ops_agent.baseline_react import SingleReActBaseline
 from opsagent.ops_agent.graph import OpsAgentRunner
 from opsagent.sandbox_seed import seed_all
@@ -56,30 +57,7 @@ def load_dataset(path: Path) -> list[dict[str, Any]]:
 
 def stratified_sample(dataset: list[dict[str, Any]], sample_size: int | None) -> list[dict[str, Any]]:
     """按 4 类故障场景确定性分层抽样，保证覆盖单域、多跳、HITL 与 SQL 注入。"""
-    if sample_size is None or sample_size <= 0 or sample_size >= len(dataset):
-        return list(dataset)
-
-    buckets: dict[str, list[dict[str, Any]]] = {cat: [] for cat in CATEGORY_ORDER}
-    for item in dataset:
-        buckets.setdefault(str(item.get("category", "other")), []).append(item)
-
-    present_cats = [c for c in CATEGORY_ORDER if buckets.get(c)]
-    base_quota = sample_size // len(present_cats)
-    remainder = sample_size % len(present_cats)
-
-    selected: list[dict[str, Any]] = []
-    for idx, cat in enumerate(present_cats):
-        pool = buckets[cat]
-        quota = min(len(pool), base_quota + (1 if idx < remainder else 0))
-        if quota <= 0:
-            continue
-        if quota == len(pool):
-            selected.extend(pool)
-        else:
-            step = len(pool) / quota
-            for j in range(quota):
-                selected.append(pool[int(j * step)])
-    return selected
+    return stratified_sample_by_category(dataset, sample_size, CATEGORY_ORDER)
 
 
 def _evaluate_record(

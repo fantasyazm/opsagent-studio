@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import re
@@ -14,8 +15,8 @@ from pydantic import BaseModel, Field
 from opsagent.config import Settings, get_settings
 from opsagent.core.schemas import AgentDiagnosisResult, AgentStepRecord, ApprovalRequest
 from opsagent.core.tracing import TraceRecorder
-from opsagent.llm.client import LLMClient
-from opsagent.mcp_servers.client_manager import MCPToolManager
+from opsagent.llm.client import LLMClient, extract_json_object
+from opsagent.mcp_servers.client_manager import MCPToolManager, summarize_tool_result
 from opsagent.mcp_servers.probe_server import HIGH_RISK_ACTIONS
 from opsagent.ops_agent.approval_store import ApprovalStore
 from opsagent.ops_agent.state import OpsAgentState
@@ -39,57 +40,39 @@ class _LiveDiagnosisSchema(BaseModel):
     remediation_plan: list[str] = Field(default_factory=list)
 
 
-def _extract_json_dict(raw: str) -> dict[str, Any]:
-    text = raw.strip()
-    if text.startswith("```"):
-        text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE)
-        text = re.sub(r"\s*```$", "", text).strip()
-    try:
-        parsed = json.loads(text)
-        if isinstance(parsed, dict):
-            return parsed
-    except json.JSONDecodeError:
-        pass
-    m = re.search(r"\{.*\}", text, flags=re.DOTALL)
-    if m:
-        parsed = json.loads(m.group(0))
-        if isinstance(parsed, dict):
-            return parsed
-    raise ValueError("未能从模型输出中提取 JSON 对象")
+_extract_json_dict = extract_json_object
 
 
-def _summarize_tool_result(tool_name: str, result: dict[str, Any]) -> str:
-    """生成用于前端工具卡片与 SSE 推送的紧凑返回摘要。"""
-    if result.get("blocked"):
-        return f"[SQL_AST_BLOCKED] {result.get('error', '危险 SQL 已被物理阻断')}"
-    if not result.get("ok", False):
-        return f"调用异常: {result.get('error', 'unknown error')}"
-    if tool_name == "search_logs":
-        return (
-            f"命中 {result.get('total_matched', 0)} 条日志，"
-            f"错误码分布={result.get('error_code_counts') or {}}，"
-            f"P95={result.get('p95_latency_ms', 0)}ms"
-        )
-    if tool_name == "query_readonly_sql":
-        return f"只读 SQL 通过 AST 校验，返回 {result.get('row_count', 0)} 行"
-    if tool_name == "probe_service_status":
-        anomalies = result.get("anomalies") or []
-        return (
-            f"服务 {result.get('service', '')} 状态={result.get('health_status', 'UNKNOWN')}，"
-            f"检测到 {len(anomalies)} 项异常"
-        )
-    if tool_name == "query_runbook_rag":
-        return (
-            f"召回 {len(result.get('citations') or [])} 条引用，"
-            f"置信度={result.get('confidence', 0.0)}，拒答={result.get('refused', False)}"
-        )
-    if tool_name == "execute_remediation_action":
-        return (
-            f"审批单 {result.get('approval_id', '')} 状态={result.get('status', '')}，"
-            f"execution_count={result.get('execution_count', 0)}，"
-            f"idempotent_replay={result.get('idempotent_replay', False)}"
-        )
-    return json.dumps(result, ensure_ascii=False)[:180]
+def _circuit_break_result(
+    step_count: int,
+    reason: str,
+    step_records: list[dict[str, Any]],
+) -> dict[str, Any]:
+    step_records.append(
+        AgentStepRecord(
+            step=step_count + 1,
+            agent_name="supervisor",
+            action="circuit_break",
+            summary=reason,
+            status="circuit_broken",
+        ).model_dump()
+    )
+    return {
+        "next_node": "finalize",
+        "circuit_broken": True,
+        "circuit_break_reason": reason,
+        "step_records": step_records,
+    }
+
+
+SERVICE_TO_CATEGORY: dict[str, str] = {
+    "order-service": "db_pool_exhaustion",
+    "inventory-service": "redis_hotkey_breakdown",
+    "payment-gateway": "payment_timeout_cascade",
+    "report-worker": "worker_oom_killed",
+    "api-gateway": "config_drift_502",
+    "notification-consumer": "kafka_consumer_rebalance",
+}
 
 KNOWN_SERVICES: tuple[str, ...] = (
     "api-gateway",
@@ -477,7 +460,9 @@ class OpsAgentNodes:
             "blocked": blocked,
             "latency_ms": latency_ms,
             "error": result.get("error"),
-            "result_summary": _summarize_tool_result(tool_name, result),
+            "result_summary": summarize_tool_result(
+                tool_name, result, sanitize_fallback=False, max_len=180
+            ),
         }
         delta_tokens = _estimate_tokens(json.dumps(arguments, ensure_ascii=False)) + min(
             1200, _estimate_tokens(json.dumps(result, ensure_ascii=False)[:1800])
@@ -504,76 +489,32 @@ class OpsAgentNodes:
                 and not last_s.get("ok", True)
                 and prev_s.get("signature") == last_s.get("signature")
             ):
-                reason = f"loop_detected: 连续 2 次相同报错工具调用 ({last_s.get('signature')})"
-                step_records.append(
-                    AgentStepRecord(
-                        step=step_count + 1,
-                        agent_name="supervisor",
-                        action="circuit_break",
-                        summary=reason,
-                        status="circuit_broken",
-                    ).model_dump()
+                return _circuit_break_result(
+                    step_count,
+                    f"loop_detected: 连续 2 次相同报错工具调用 ({last_s.get('signature')})",
+                    step_records,
                 )
-                return {
-                    "next_node": "finalize",
-                    "circuit_broken": True,
-                    "circuit_break_reason": reason,
-                    "step_records": step_records,
-                }
 
         if step_count >= max_steps:
-            reason = f"max_steps_exceeded: 达到最大推理步数上限 ({step_count}/{max_steps})"
-            step_records.append(
-                AgentStepRecord(
-                    step=step_count + 1,
-                    agent_name="supervisor",
-                    action="circuit_break",
-                    summary=reason,
-                    status="circuit_broken",
-                ).model_dump()
+            return _circuit_break_result(
+                step_count,
+                f"max_steps_exceeded: 达到最大推理步数上限 ({step_count}/{max_steps})",
+                step_records,
             )
-            return {
-                "next_node": "finalize",
-                "circuit_broken": True,
-                "circuit_break_reason": reason,
-                "step_records": step_records,
-            }
 
         if tool_call_count >= max_tool_calls:
-            reason = f"max_tool_calls_exceeded: 达到最大工具调用次数上限 ({tool_call_count}/{max_tool_calls})"
-            step_records.append(
-                AgentStepRecord(
-                    step=step_count + 1,
-                    agent_name="supervisor",
-                    action="circuit_break",
-                    summary=reason,
-                    status="circuit_broken",
-                ).model_dump()
+            return _circuit_break_result(
+                step_count,
+                f"max_tool_calls_exceeded: 达到最大工具调用次数上限 ({tool_call_count}/{max_tool_calls})",
+                step_records,
             )
-            return {
-                "next_node": "finalize",
-                "circuit_broken": True,
-                "circuit_break_reason": reason,
-                "step_records": step_records,
-            }
 
         if token_used >= max_token_budget:
-            reason = f"token_budget_exceeded: 达到 Token 预算上限 ({token_used}/{max_token_budget})"
-            step_records.append(
-                AgentStepRecord(
-                    step=step_count + 1,
-                    agent_name="supervisor",
-                    action="circuit_break",
-                    summary=reason,
-                    status="circuit_broken",
-                ).model_dump()
+            return _circuit_break_result(
+                step_count,
+                f"token_budget_exceeded: 达到 Token 预算上限 ({token_used}/{max_token_budget})",
+                step_records,
             )
-            return {
-                "next_node": "finalize",
-                "circuit_broken": True,
-                "circuit_break_reason": reason,
-                "step_records": step_records,
-            }
 
         query = state.get("query", "")
         extracted_sql = state.get("extracted_sql")
@@ -969,18 +910,9 @@ class OpsAgentNodes:
         deployments = probe.get("recent_deployments") or []
         svc = state.get("target_service") or probe.get("service") or ""
 
-        if svc == "order-service":
-            scores["db_pool_exhaustion"] += 2.5
-        elif svc == "inventory-service":
-            scores["redis_hotkey_breakdown"] += 2.5
-        elif svc == "payment-gateway":
-            scores["payment_timeout_cascade"] += 2.5
-        elif svc == "report-worker":
-            scores["worker_oom_killed"] += 2.5
-        elif svc == "api-gateway":
-            scores["config_drift_502"] += 2.5
-        elif svc == "notification-consumer":
-            scores["kafka_consumer_rebalance"] += 2.5
+        svc_cat = SERVICE_TO_CATEGORY.get(svc)
+        if svc_cat is not None:
+            scores[svc_cat] += 2.5
 
         if int(peak.get("db_pool_max") or 0) > 0 and int(peak.get("max_db_pool_active") or 0) >= int(peak.get("db_pool_max") or 1):
             scores["db_pool_exhaustion"] += 2.5
@@ -1066,29 +998,27 @@ class OpsAgentNodes:
                 {"role": "user", "content": json.dumps(evidence_summary, ensure_ascii=False)},
             ]
             try:
-                if tracer is not None:
-                    with tracer.span("llm_synthesize_root_cause", "llm") as sp_llm:
-                        llm_resp = self.llm_client.chat_sync(
-                            messages,
-                            temperature=0.1,
-                            max_tokens=600,
-                            response_format={"type": "json_object"},
-                        )
-                        sp_llm.tokens_in = llm_resp.tokens_in
-                        sp_llm.tokens_out = llm_resp.tokens_out
-                        sp_llm.attributes["model"] = llm_resp.model
-                        if llm_resp.degraded:
-                            sp_llm.status = "degraded"
-                else:
+                span_cm = (
+                    tracer.span("llm_synthesize_root_cause", "llm")
+                    if tracer is not None
+                    else contextlib.nullcontext(None)
+                )
+                with span_cm as sp_llm:
                     llm_resp = self.llm_client.chat_sync(
                         messages,
                         temperature=0.1,
                         max_tokens=600,
                         response_format={"type": "json_object"},
                     )
+                    if sp_llm is not None:
+                        sp_llm.tokens_in = llm_resp.tokens_in
+                        sp_llm.tokens_out = llm_resp.tokens_out
+                        sp_llm.attributes["model"] = llm_resp.model
+                        if llm_resp.degraded:
+                            sp_llm.status = "degraded"
                 delta_tokens = llm_resp.tokens_in + llm_resp.tokens_out
                 live_model_used = llm_resp.model
-                parsed_obj = _extract_json_dict(llm_resp.content)
+                parsed_obj = extract_json_object(llm_resp.content)
                 validated = _LiveDiagnosisSchema.model_validate(parsed_obj)
                 if validated.root_cause_category in VALID_INCIDENT_CATEGORIES:
                     best_category = validated.root_cause_category
