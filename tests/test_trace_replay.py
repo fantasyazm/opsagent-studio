@@ -204,3 +204,197 @@ def test_web_ui_trace_tab_xss_escaping_and_hitl_banner_contract() -> None:
     assert "${esc(tc.output_summary" in js
     assert "${esc(sn.excerpt" in js
     assert "${esc(sp.name)}" in js
+
+
+def test_corrupted_trace_files_skipped_in_list_and_return_400_in_detail(
+    tmp_path: Path,
+) -> None:
+    """回归验证：字段类型损坏（非数字 latency_ms/字符串 status_code/NaN/Inf/缺必填键）的 .json/.jsonl 列表返 200 跳过，详情返 400。"""
+    traces_dir = tmp_path / "traces"
+    traces_dir.mkdir(parents=True, exist_ok=True)
+
+    base_span = {
+        "trace_id": "tr_valid_good_01",
+        "span_id": "sp_root",
+        "parent_id": None,
+        "name": "rag_query_stream",
+        "component": "rag_pipeline",
+        "start_time": "2026-12-30T08:00:00+00:00",
+        "end_time": "2026-12-30T08:00:00.020000+00:00",
+        "latency_ms": 20.0,
+        "tokens_in": 100,
+        "tokens_out": 50,
+        "status": "ok",
+        "attributes": {"mode": "replay"},
+    }
+    # 合法 .json 与 .jsonl 基准文件
+    (traces_dir / "tr_valid_good_01.json").write_text(
+        json.dumps({"trace_id": "tr_valid_good_01", "spans": [base_span]}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    valid_jsonl_span = {**base_span, "trace_id": "tr_valid_good_02"}
+    (traces_dir / "tr_valid_good_02.jsonl").write_text(
+        json.dumps(valid_jsonl_span, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+
+    # 损坏场景（同时覆盖 .json 与 .jsonl）
+    corrupted_raw_files: dict[str, str] = {
+        # 1) 非数字 latency_ms
+        "tr_bad_lat_jsonl.jsonl": json.dumps(
+            {**base_span, "trace_id": "tr_bad_lat_jsonl", "latency_ms": "not_a_float"},
+            ensure_ascii=False,
+        )
+        + "\n",
+        "tr_bad_lat_json.json": json.dumps(
+            {
+                "trace_id": "tr_bad_lat_json",
+                "spans": [{**base_span, "trace_id": "tr_bad_lat_json", "latency_ms": "not_a_float"}],
+            },
+            ensure_ascii=False,
+        ),
+        # 2) 字符串 status_code / 非数字 tokens_in / 非法 status 枚举
+        "tr_bad_sc_json.json": json.dumps(
+            {
+                "trace_id": "tr_bad_sc_json",
+                "spans": [{**base_span, "trace_id": "tr_bad_sc_json", "status_code": "200"}],
+            },
+            ensure_ascii=False,
+        ),
+        "tr_bad_sc_jsonl.jsonl": json.dumps(
+            {**base_span, "trace_id": "tr_bad_sc_jsonl", "status_code": "bad_code"},
+            ensure_ascii=False,
+        )
+        + "\n",
+        "tr_bad_tokens_jsonl.jsonl": json.dumps(
+            {**base_span, "trace_id": "tr_bad_tokens_jsonl", "tokens_in": "not_an_int"},
+            ensure_ascii=False,
+        )
+        + "\n",
+        "tr_bad_status_json.json": json.dumps(
+            {
+                "trace_id": "tr_bad_status_json",
+                "spans": [{**base_span, "trace_id": "tr_bad_status_json", "status": "unknown_status"}],
+            },
+            ensure_ascii=False,
+        ),
+        # 3) NaN / Inf（覆盖 JSON 非有限字面量与字符串）
+        "tr_bad_nan_jsonl.jsonl": (
+            '{"trace_id":"tr_bad_nan_jsonl","span_id":"sp1","name":"root",'
+            '"component":"rag","latency_ms":NaN,"status":"ok"}\n'
+        ),
+        "tr_bad_inf_json.json": (
+            '{"trace_id":"tr_bad_inf_json","spans":[{"trace_id":"tr_bad_inf_json",'
+            '"span_id":"sp1","name":"root","component":"rag","latency_ms":Infinity,"status":"ok"}]}'
+        ),
+        "tr_bad_inf_str_jsonl.jsonl": json.dumps(
+            {**base_span, "trace_id": "tr_bad_inf_str_jsonl", "latency_ms": "-Inf"},
+            ensure_ascii=False,
+        )
+        + "\n",
+        "tr_bad_attr_nan_json.json": (
+            '{"trace_id":"tr_bad_attr_nan_json","spans":[{"trace_id":"tr_bad_attr_nan_json",'
+            '"span_id":"sp1","name":"root","component":"rag","latency_ms":10.0,'
+            '"status":"ok","attributes":{"metric":NaN}}]}'
+        ),
+        # 4) 缺失必填字段
+        "tr_missing_jsonl.jsonl": '{"foo":"bar"}\n',
+        "tr_missing_json.json": '{"trace_id":"tr_missing_json","spans":[{"foo":"bar"}]}',
+    }
+    for filename, content in corrupted_raw_files.items():
+        (traces_dir / filename).write_text(content, encoding="utf-8")
+
+    settings = Settings(LLM_MODE="replay")
+    app = create_app(
+        settings=settings,
+        runtime_dir=tmp_path / "runtime",
+        traces_dir=traces_dir,
+        reports_dir=settings.reports_dir,
+    )
+    with TestClient(app) as client:
+        # 列表接口必须返回 200，且仅保留合法 trace（全部损坏文件均被安全跳过）
+        lst = client.get("/api/v1/traces")
+        assert lst.status_code == 200
+        returned_ids = {item["trace_id"] for item in lst.json()["items"]}
+        assert returned_ids == {"tr_valid_good_01", "tr_valid_good_02"}
+
+        # 合法 trace 详情仍返回 200
+        for good_id in ("tr_valid_good_01", "tr_valid_good_02"):
+            ok_resp = client.get(f"/api/v1/traces/{good_id}")
+            assert ok_resp.status_code == 200
+
+        # 每个损坏 trace 详情均应返回规范 400（绝不返回 500 或空壳 200）
+        for filename in corrupted_raw_files:
+            bad_id = filename.rsplit(".", 1)[0]
+            bad_resp = client.get(f"/api/v1/traces/{bad_id}")
+            assert bad_resp.status_code == 400, f"{bad_id} 应返回 400，实际 {bad_resp.status_code}"
+
+
+def test_corrupted_evidence_snippet_fields_return_400_in_detail(tmp_path: Path) -> None:
+    """回归验证：evidence_snippets 中的非数字页码或非有限分值在详情接口返回 400 而非 500。"""
+    traces_dir = tmp_path / "traces"
+    traces_dir.mkdir(parents=True, exist_ok=True)
+
+    bad_page_trace = {
+        "trace_id": "tr_bad_snippet_page",
+        "spans": [
+            {
+                "trace_id": "tr_bad_snippet_page",
+                "span_id": "sp_root",
+                "parent_id": None,
+                "name": "citation_validation",
+                "component": "guardrails",
+                "start_time": "2026-12-30T08:00:00+00:00",
+                "latency_ms": 5.0,
+                "status": "ok",
+                "attributes": {
+                    "evidence_snippets": [
+                        {
+                            "chunk_id": "chk_1",
+                            "source_file": "doc.md",
+                            "page_start": "not_a_page",
+                            "rerank_score": 0.8,
+                        }
+                    ]
+                },
+            }
+        ],
+    }
+    bad_score_span = {
+        "trace_id": "tr_bad_snippet_score",
+        "span_id": "sp_root",
+        "parent_id": None,
+        "name": "citation_validation",
+        "component": "guardrails",
+        "start_time": "2026-12-30T08:00:00+00:00",
+        "latency_ms": 5.0,
+        "status": "ok",
+        "attributes": {
+            "evidence_snippets": [
+                {
+                    "chunk_id": "chk_2",
+                    "source_file": "doc.md",
+                    "page_start": 1,
+                    "rerank_score": "NaN",
+                }
+            ]
+        },
+    }
+    (traces_dir / "tr_bad_snippet_page.json").write_text(
+        json.dumps(bad_page_trace, ensure_ascii=False), encoding="utf-8"
+    )
+    (traces_dir / "tr_bad_snippet_score.jsonl").write_text(
+        json.dumps(bad_score_span, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
+    settings = Settings(LLM_MODE="replay")
+    app = create_app(
+        settings=settings,
+        runtime_dir=tmp_path / "runtime",
+        traces_dir=traces_dir,
+        reports_dir=settings.reports_dir,
+    )
+    with TestClient(app) as client:
+        assert client.get("/api/v1/traces").status_code == 200
+        assert client.get("/api/v1/traces/tr_bad_snippet_page").status_code == 400
+        assert client.get("/api/v1/traces/tr_bad_snippet_score").status_code == 400
