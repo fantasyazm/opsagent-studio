@@ -7,7 +7,8 @@
 from __future__ import annotations
 
 import json
-from collections import Counter
+import threading
+from collections import Counter, OrderedDict
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,57 @@ from opsagent.config import get_settings
 from opsagent.mcp_servers import FastMCP
 
 mcp = FastMCP("ops-logs")
+
+_ABNORMAL_LEVELS: frozenset[str] = frozenset({"ERROR", "FATAL", "WARN"})
+_LOG_CACHE_LOCK = threading.Lock()
+_LOG_CACHE: OrderedDict[
+    tuple[str, int, int],
+    tuple[tuple[dict[str, Any], str, str, str, str, str, float, str, bool], ...],
+] = OrderedDict()
+_LOG_CACHE_MAX_FILES = 2
+
+
+def _load_parsed_logs(
+    path: Path,
+) -> tuple[tuple[dict[str, Any], str, str, str, str, str, float, str, bool], ...]:
+    """按 (路径, mtime_ns, size) 缓存只读预解析日志记录，文件变更时自动失效重建。"""
+    st = path.stat()
+    cache_key = (str(path), st.st_mtime_ns, st.st_size)
+    with _LOG_CACHE_LOCK:
+        cached = _LOG_CACHE.get(cache_key)
+        if cached is not None:
+            _LOG_CACHE.move_to_end(cache_key)
+            return cached
+
+    parsed: list[tuple[dict[str, Any], str, str, str, str, str, float, str, bool]] = []
+    with path.open("r", encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            rec_svc = str(rec.get("service", ""))
+            rec_svc_low = rec_svc.lower()
+            rec_lvl = str(rec.get("level", "")).upper()
+            rec_code = str(rec.get("error_code", "")).upper()
+            haystack_low = f"{rec_svc} {rec_code} {rec.get('message', '')} {rec.get('host', '')}".lower()
+            lat = float(rec.get("latency_ms", 0.0) or 0.0)
+            ts = str(rec.get("timestamp", ""))
+            is_abnormal = rec_code != "OK" or rec_lvl in _ABNORMAL_LEVELS
+            parsed.append(
+                (rec, rec_svc, rec_svc_low, rec_lvl, rec_code, haystack_low, lat, ts, is_abnormal)
+            )
+
+    entries = tuple(parsed)
+    with _LOG_CACHE_LOCK:
+        _LOG_CACHE[cache_key] = entries
+        _LOG_CACHE.move_to_end(cache_key)
+        while len(_LOG_CACHE) > _LOG_CACHE_MAX_FILES:
+            _LOG_CACHE.popitem(last=False)
+    return entries
 
 
 def _percentile(values: list[float], pct: float) -> float:
@@ -66,52 +118,34 @@ def search_logs_impl(
     abnormal_samples: list[dict[str, Any]] = []
     normal_samples: list[dict[str, Any]] = []
 
-    with path.open("r", encoding="utf-8") as fh:
-        for line in fh:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                rec = json.loads(line)
-            except json.JSONDecodeError:
-                continue
+    for rec, rec_svc, rec_svc_low, rec_lvl, rec_code, haystack_low, lat, ts, is_abnormal in _load_parsed_logs(path):
+        if svc_filter and svc_filter not in rec_svc_low:
+            continue
+        if level_set and rec_lvl not in level_set:
+            continue
+        if code_filter and code_filter != rec_code:
+            continue
+        if kw_filter and kw_filter not in haystack_low:
+            continue
 
-            rec_svc = str(rec.get("service", ""))
-            rec_lvl = str(rec.get("level", "")).upper()
-            rec_code = str(rec.get("error_code", "")).upper()
-            rec_msg = str(rec.get("message", ""))
+        total_matched += 1
+        service_counts[rec_svc] += 1
+        level_counts[rec_lvl] += 1
+        if rec_code and rec_code != "OK":
+            error_counts[rec_code] += 1
+        latencies.append(lat)
 
-            if svc_filter and svc_filter not in rec_svc.lower():
-                continue
-            if level_set and rec_lvl not in level_set:
-                continue
-            if code_filter and code_filter != rec_code:
-                continue
-            if kw_filter:
-                haystack = f"{rec_svc} {rec_code} {rec_msg} {rec.get('host', '')}".lower()
-                if kw_filter not in haystack:
-                    continue
+        if first_ts is None or (ts and ts < first_ts):
+            first_ts = ts
+        if last_ts is None or (ts and ts > last_ts):
+            last_ts = ts
 
-            total_matched += 1
-            service_counts[rec_svc] += 1
-            level_counts[rec_lvl] += 1
-            if rec_code and rec_code != "OK":
-                error_counts[rec_code] += 1
-            lat = float(rec.get("latency_ms", 0.0) or 0.0)
-            latencies.append(lat)
-
-            ts = str(rec.get("timestamp", ""))
-            if first_ts is None or (ts and ts < first_ts):
-                first_ts = ts
-            if last_ts is None or (ts and ts > last_ts):
-                last_ts = ts
-
-            if rec_code != "OK" or rec_lvl in {"ERROR", "FATAL", "WARN"}:
-                if len(abnormal_samples) < safe_limit:
-                    abnormal_samples.append(rec)
-            else:
-                if len(normal_samples) < safe_limit:
-                    normal_samples.append(rec)
+        if is_abnormal:
+            if len(abnormal_samples) < safe_limit:
+                abnormal_samples.append(dict(rec))
+        else:
+            if len(normal_samples) < safe_limit:
+                normal_samples.append(dict(rec))
 
     samples = abnormal_samples[:safe_limit]
     if len(samples) < safe_limit:

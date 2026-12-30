@@ -219,6 +219,38 @@ def is_hallucinated(
     return faithfulness < 0.70 or relevancy < 0.35
 
 
+def stratified_sample_by_category(
+    dataset: list[dict[str, Any]],
+    sample_size: int | None,
+    category_order: tuple[str, ...],
+) -> list[dict[str, Any]]:
+    """按指定类别顺序执行确定性等步长分层抽样，确保样本结构均衡且可复现。"""
+    if sample_size is None or sample_size <= 0 or sample_size >= len(dataset):
+        return list(dataset)
+
+    buckets: dict[str, list[dict[str, Any]]] = {cat: [] for cat in category_order}
+    for item in dataset:
+        buckets.setdefault(str(item.get("category", "other")), []).append(item)
+
+    present_cats = [c for c in category_order if buckets.get(c)]
+    base_quota = sample_size // len(present_cats)
+    remainder = sample_size % len(present_cats)
+
+    selected: list[dict[str, Any]] = []
+    for idx, cat in enumerate(present_cats):
+        pool = buckets[cat]
+        quota = min(len(pool), base_quota + (1 if idx < remainder else 0))
+        if quota <= 0:
+            continue
+        if quota == len(pool):
+            selected.extend(pool)
+        else:
+            step = len(pool) / quota
+            for j in range(quota):
+                selected.append(pool[int(j * step)])
+    return selected
+
+
 def percentile(values: list[float], p: float) -> float:
     if not values:
         return 0.0

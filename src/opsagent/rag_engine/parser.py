@@ -26,6 +26,12 @@ TABLE_CAPTION_RE = re.compile(
     re.IGNORECASE,
 )
 MD_TABLE_SEP_RE = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$")
+_BROKEN_IDENT_RE = re.compile(r"([A-Za-z0-9_\-\.])\n+([A-Za-z0-9_\-\.])")
+_MULTI_WS_RE = re.compile(r"\s+")
+_MULTI_NL_RE = re.compile(r"\n{3,}")
+_MD_H1_RE = re.compile(r"^#\s+(.+)$", flags=re.MULTILINE)
+_MD_H2_RE = re.compile(r"^##\s+(.+)$")
+_MD_H2_PREFIX_RE = re.compile(r"^##\s+")
 
 
 def _is_page_chrome(text: str) -> bool:
@@ -73,9 +79,9 @@ def _clean_cell(val: Any) -> str:
         return ""
     text = str(val).replace("\r", "")
     # 修复 PDF 窄列折行把英文标识/错误码/参数名拆断的问题（如 ERR-600\n2 -> ERR-6002）
-    text = re.sub(r"([A-Za-z0-9_\-\.])\n+([A-Za-z0-9_\-\.])", r"\1\2", text)
+    text = _BROKEN_IDENT_RE.sub(r"\1\2", text)
     text = text.replace("\n", " ")
-    return re.sub(r"\s+", " ", text).strip()
+    return _MULTI_WS_RE.sub(" ", text).strip()
 
 
 def _normalize_table_rows(raw_rows: list[list[Any]]) -> list[list[str]]:
@@ -120,7 +126,7 @@ def _rects_overlap(a: tuple[float, float, float, float], b: tuple[float, float, 
 
 
 def _split_text_windows(text: str, chunk_size: int = 260, overlap: int = 45) -> list[str]:
-    clean = re.sub(r"\n{3,}", "\n\n", text).strip()
+    clean = _MULTI_NL_RE.sub("\n\n", text).strip()
     if not clean:
         return []
     if len(clean) <= chunk_size:
@@ -181,8 +187,8 @@ def parse_pdf_document(
                     continue
                 if any(_rects_overlap((bx0, by0, bx1, by1), tb) for tb in table_bboxes):
                     continue
-                btext_fixed = re.sub(r"([A-Za-z0-9_\-\.])\n+([A-Za-z0-9_\-\.])", r"\1\2", btext.replace("\r", ""))
-                clean_txt = re.sub(r"\s+", " ", btext_fixed).strip()
+                btext_fixed = _BROKEN_IDENT_RE.sub(r"\1\2", btext.replace("\r", ""))
+                clean_txt = _MULTI_WS_RE.sub(" ", btext_fixed).strip()
                 if clean_txt:
                     non_table_blocks.append((float(by0), float(by1), clean_txt))
             non_table_blocks.sort(key=lambda x: x[0])
@@ -455,7 +461,7 @@ def parse_markdown_document(
     if not text:
         return []
 
-    title_match = re.search(r"^#\s+(.+)$", text, flags=re.MULTILINE)
+    title_match = _MD_H1_RE.search(text)
     doc_title = title_match.group(1).strip() if title_match else doc_id
 
     # 按二级标题切分父块
@@ -463,7 +469,7 @@ def parse_markdown_document(
     current_sec = doc_title
     current_lines: list[str] = []
     for line in text.splitlines():
-        m2 = re.match(r"^##\s+(.+)$", line)
+        m2 = _MD_H2_RE.match(line)
         if m2:
             if current_lines:
                 sections.append((current_sec, "\n".join(current_lines).strip()))
@@ -558,7 +564,7 @@ def parse_markdown_document(
 
             # 2) 同步切分该表格节内的非表格正文说明（排除孤立的 ## 标题行），防止丢弃说明段落
             substantive_prose = [
-                ln for ln in prose_lines if ln.strip() and not re.match(r"^##\s+", ln.strip())
+                ln for ln in prose_lines if ln.strip() and not _MD_H2_PREFIX_RE.match(ln.strip())
             ]
             if substantive_prose:
                 prose_text = f"{sec_name}\n" + "\n".join(substantive_prose)

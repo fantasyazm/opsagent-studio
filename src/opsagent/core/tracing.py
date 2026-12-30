@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import stat
 import time
 import uuid
 from collections.abc import Iterator
@@ -127,7 +128,7 @@ class TraceRecorder:
     def _append_span(self, span: TraceSpan) -> None:
         self.traces_dir.mkdir(parents=True, exist_ok=True)
         with self.trace_file.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(span.model_dump(), ensure_ascii=False) + "\n")
+            fh.write(span.model_dump_json() + "\n")
 
     @classmethod
     def _resolve_safe_trace_path(cls, trace_id: str, traces_dir: Path | None = None) -> Path | None:
@@ -144,12 +145,19 @@ class TraceRecorder:
 
         base = (traces_dir or get_settings().traces_dir).resolve()
         for ext in (".jsonl", ".json"):
-            raw_candidate = base / f"{trace_id}{ext}"
-            resolved = raw_candidate.resolve()
-            if not resolved.is_relative_to(base) or resolved.parent != base:
-                raise ValueError(f"非法 trace_id 路径（越界目录访问已拦截）: {trace_id}")
-            if raw_candidate.exists() and raw_candidate.is_file():
-                return resolved
+            candidate = base / f"{trace_id}{ext}"
+            try:
+                st = os.lstat(candidate)
+            except OSError:
+                continue
+            if stat.S_ISLNK(st.st_mode):
+                resolved = candidate.resolve()
+                if not resolved.is_relative_to(base) or resolved.parent != base:
+                    raise ValueError(f"非法 trace_id 路径（越界目录访问已拦截）: {trace_id}")
+                if resolved.exists() and resolved.is_file():
+                    return resolved
+            elif stat.S_ISREG(st.st_mode):
+                return candidate
         return None
 
     @classmethod
@@ -159,29 +167,39 @@ class TraceRecorder:
         if not base.exists() or not base.is_dir():
             return []
 
-        candidates: list[Path] = []
-        for entry in base.iterdir():
-            if entry.suffix.lower() not in {".jsonl", ".json"}:
-                continue
-            if not TRACE_ID_PATTERN.match(entry.stem):
-                continue
-            try:
-                resolved = entry.resolve()
-                if not resolved.is_file() or not resolved.is_relative_to(base) or resolved.parent != base:
+        candidates: list[tuple[int, int, str, Path]] = []
+        with os.scandir(base) as it:
+            for entry in it:
+                name = entry.name
+                dot_idx = name.rfind(".")
+                if dot_idx <= 0:
                     continue
-            except OSError:
-                continue
-            candidates.append(resolved)
+                ext = name[dot_idx:].lower()
+                if ext not in {".jsonl", ".json"}:
+                    continue
+                stem = name[:dot_idx]
+                if not TRACE_ID_PATTERN.match(stem):
+                    continue
+                try:
+                    if entry.is_symlink():
+                        resolved = Path(entry.path).resolve()
+                        if not resolved.is_file() or not resolved.is_relative_to(base) or resolved.parent != base:
+                            continue
+                        mtime_ns = resolved.stat().st_mtime_ns
+                    else:
+                        if not entry.is_file(follow_symlinks=False):
+                            continue
+                        resolved = base / name
+                        mtime_ns = entry.stat(follow_symlinks=False).st_mtime_ns
+                except OSError:
+                    continue
+                candidates.append((mtime_ns, 1 if ext == ".jsonl" else 0, stem, resolved))
 
         # 按修改时间倒序；同 trace_id 同时存在 .jsonl 与 .json 时优先 .jsonl
-        candidates.sort(
-            key=lambda p: (p.stat().st_mtime, 1 if p.suffix.lower() == ".jsonl" else 0),
-            reverse=True,
-        )
+        candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
         seen: set[str] = set()
         result: list[tuple[str, Path]] = []
-        for path in candidates:
-            tid = path.stem
+        for _mtime, _prio, tid, path in candidates:
             if tid in seen:
                 continue
             seen.add(tid)
@@ -189,20 +207,19 @@ class TraceRecorder:
         return result
 
     @classmethod
-    def load_trace(cls, trace_id: str, traces_dir: Path | None = None) -> list[TraceSpan]:
-        """从本地 `.jsonl` 或 `.json` 加载指定 trace_id 的所有 Span（带纵深路径穿越防护）。"""
-        path = cls._resolve_safe_trace_path(trace_id, traces_dir=traces_dir)
-        if path is None:
-            return []
-
-        spans: list[TraceSpan] = []
+    def load_trace_dicts_from_path(cls, trace_id: str, path: Path) -> list[dict[str, Any]]:
+        """从已安全解析的 `.jsonl`/`.json` 路径轻量读取原始 Span 字典列表（避免重复路径校验）。"""
         if path.suffix.lower() == ".jsonl":
+            items: list[dict[str, Any]] = []
             with path.open("r", encoding="utf-8") as fh:
                 for line in fh:
                     line = line.strip()
-                    if line:
-                        spans.append(TraceSpan.model_validate_json(line))
-            return spans
+                    if not line:
+                        continue
+                    obj = json.loads(line)
+                    if isinstance(obj, dict):
+                        items.append(obj)
+            return items
 
         raw = json.loads(path.read_text(encoding="utf-8"))
         if isinstance(raw, dict):
@@ -216,10 +233,21 @@ class TraceRecorder:
         else:
             return []
 
+        items = []
         for item in raw_spans:
-            if not isinstance(item, dict):
-                continue
-            item_copy = dict(item)
-            item_copy.setdefault("trace_id", default_tid)
-            spans.append(TraceSpan.model_validate(item_copy))
-        return spans
+            if isinstance(item, dict):
+                if "trace_id" not in item:
+                    item = {**item, "trace_id": default_tid}
+                items.append(item)
+        return items
+
+    @classmethod
+    def load_trace(cls, trace_id: str, traces_dir: Path | None = None) -> list[TraceSpan]:
+        """从本地 `.jsonl` 或 `.json` 加载指定 trace_id 的所有 Span（带纵深路径穿越防护）。"""
+        path = cls._resolve_safe_trace_path(trace_id, traces_dir=traces_dir)
+        if path is None:
+            return []
+        return [
+            TraceSpan.model_validate(item)
+            for item in cls.load_trace_dicts_from_path(trace_id, path)
+        ]

@@ -349,6 +349,25 @@ def validate_and_rewrite_readonly_sql(
     return True, sanitized_sql, None
 
 
+def _sql_error_result(
+    sql: str,
+    *,
+    error: str,
+    blocked: bool,
+    executed_sql: str | None = None,
+) -> dict[str, Any]:
+    return {
+        "ok": False,
+        "blocked": blocked,
+        "error": error,
+        "original_sql": sql,
+        "executed_sql": executed_sql,
+        "columns": [],
+        "rows": [],
+        "row_count": 0,
+    }
+
+
 def query_readonly_sql_impl(
     sql: str,
     *,
@@ -359,30 +378,21 @@ def query_readonly_sql_impl(
     """执行经过 sqlglot AST 强校验、SQLite Authorizer 白名单、步数上限与只读 URI 纵深防御的监控 SQL 查询。"""
     is_valid, sanitized_sql, reason = validate_and_rewrite_readonly_sql(sql, max_limit=max_limit)
     if not is_valid:
-        return {
-            "ok": False,
-            "blocked": True,
-            "error": reason or "SQL 未通过只读安全校验",
-            "original_sql": sql,
-            "executed_sql": None,
-            "columns": [],
-            "rows": [],
-            "row_count": 0,
-        }
+        return _sql_error_result(
+            sql,
+            error=reason or "SQL 未通过只读安全校验",
+            blocked=True,
+        )
 
     settings = get_settings()
     target_db = db_path or settings.metrics_db_path
     if not target_db.exists():
-        return {
-            "ok": False,
-            "blocked": False,
-            "error": f"监控指标库不存在: {target_db.name}",
-            "original_sql": sql,
-            "executed_sql": sanitized_sql,
-            "columns": [],
-            "rows": [],
-            "row_count": 0,
-        }
+        return _sql_error_result(
+            sql,
+            error=f"监控指标库不存在: {target_db.name}",
+            blocked=False,
+            executed_sql=sanitized_sql,
+        )
 
     # 第二层纵深防御：SQLite 只读 URI + query_only + Authorizer 白名单 + VM 步数熔断
     ro_uri = f"{target_db.resolve().as_uri()}?mode=ro"
@@ -433,16 +443,12 @@ def query_readonly_sql_impl(
             if is_security_block
             else "SQLite 只读执行失败"
         )
-        return {
-            "ok": False,
-            "blocked": is_security_block,
-            "error": f"{err_prefix}: {msg}",
-            "original_sql": sql,
-            "executed_sql": sanitized_sql,
-            "columns": [],
-            "rows": [],
-            "row_count": 0,
-        }
+        return _sql_error_result(
+            sql,
+            error=f"{err_prefix}: {msg}",
+            blocked=is_security_block,
+            executed_sql=sanitized_sql,
+        )
     finally:
         if conn is not None:
             conn.close()

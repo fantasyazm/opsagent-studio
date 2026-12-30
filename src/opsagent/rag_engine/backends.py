@@ -73,6 +73,57 @@ def _extract_error_brief(response: httpx.Response) -> str:
     return (response.text or "").strip()[:200] or f"HTTP {response.status_code}"
 
 
+def _post_json_with_retry(
+    client: httpx.Client,
+    *,
+    endpoint: str,
+    api_key: str,
+    payload: dict[str, Any],
+    timeout_sec: float,
+    max_retries: int,
+    retry_backoff_sec: float,
+    label: str,
+    error_cls: type[EmbeddingAPIError] | type[RerankAPIError],
+) -> httpx.Response:
+    """统一执行 Bearer JSON POST 请求、指数退避重试与超时/状态码错误封装。"""
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
+    last_exc: Exception | None = None
+    for attempt in range(max_retries + 1):
+        try:
+            resp = client.post(endpoint, headers=headers, json=payload, timeout=timeout_sec)
+        except httpx.TimeoutException as exc:
+            last_exc = error_cls(f"{label} 请求超时（>{timeout_sec:.2f}s）")
+            if attempt < max_retries:
+                time.sleep(retry_backoff_sec * (2**attempt))
+                continue
+            raise last_exc from exc
+        except httpx.HTTPError as exc:
+            last_exc = error_cls(f"{label} 网络异常: {type(exc).__name__}")
+            if attempt < max_retries:
+                time.sleep(retry_backoff_sec * (2**attempt))
+                continue
+            raise last_exc from exc
+
+        if resp.status_code == 200:
+            return resp
+
+        err = error_cls(
+            f"{label} 返回 HTTP {resp.status_code}: {_extract_error_brief(resp)}",
+            status_code=resp.status_code,
+        )
+        if resp.status_code in RETRYABLE_STATUS_CODES and attempt < max_retries:
+            last_exc = err
+            time.sleep(retry_backoff_sec * (2**attempt))
+            continue
+        raise err
+
+    assert last_exc is not None
+    raise last_exc
+
+
 class ApiDenseEncoder:
     """OpenAI 兼容 Embeddings REST 客户端（支持批量分片、重试、超时、维度与格式校验）。"""
 
@@ -151,51 +202,18 @@ class ApiDenseEncoder:
         if self.expected_dimensions is not None:
             payload["dimensions"] = self.expected_dimensions
 
-        headers = {
-            "Authorization": f"Bearer {self.api_key}",
-            "Content-Type": "application/json",
-        }
-
-        last_exc: Exception | None = None
-        for attempt in range(self.max_retries + 1):
-            try:
-                resp = self._client.post(
-                    self.endpoint,
-                    headers=headers,
-                    json=payload,
-                    timeout=self.timeout_sec,
-                )
-            except httpx.TimeoutException as exc:
-                last_exc = EmbeddingAPIError(
-                    f"Embedding API 请求超时（>{self.timeout_sec:.2f}s）"
-                )
-                if attempt < self.max_retries:
-                    time.sleep(self.retry_backoff_sec * (2**attempt))
-                    continue
-                raise last_exc from exc
-            except httpx.HTTPError as exc:
-                last_exc = EmbeddingAPIError(f"Embedding API 网络异常: {type(exc).__name__}")
-                if attempt < self.max_retries:
-                    time.sleep(self.retry_backoff_sec * (2**attempt))
-                    continue
-                raise last_exc from exc
-
-            if resp.status_code == 200:
-                return self._parse_and_validate_response(resp, expected_count=len(batch))
-
-            brief = _extract_error_brief(resp)
-            err = EmbeddingAPIError(
-                f"Embedding API 返回 HTTP {resp.status_code}: {brief}",
-                status_code=resp.status_code,
-            )
-            if resp.status_code in RETRYABLE_STATUS_CODES and attempt < self.max_retries:
-                last_exc = err
-                time.sleep(self.retry_backoff_sec * (2**attempt))
-                continue
-            raise err
-
-        assert last_exc is not None
-        raise last_exc
+        resp = _post_json_with_retry(
+            self._client,
+            endpoint=self.endpoint,
+            api_key=self.api_key,
+            payload=payload,
+            timeout_sec=self.timeout_sec,
+            max_retries=self.max_retries,
+            retry_backoff_sec=self.retry_backoff_sec,
+            label="Embedding API",
+            error_cls=EmbeddingAPIError,
+        )
+        return self._parse_and_validate_response(resp, expected_count=len(batch))
 
     def _parse_and_validate_response(
         self,
@@ -459,46 +477,15 @@ class ApiRerankClient:
         eff_timeout = max(0.05, float(self.timeout_sec if timeout_sec is None else timeout_sec))
         sanitized_docs = [(d[:2000] if d and d.strip() else " ") for d in documents]
         payload = self._build_payload(query, sanitized_docs, top_n=eff_top_n)
-        headers = {
-            "Authorization": f"Bearer {self.api_key}",
-            "Content-Type": "application/json",
-        }
-
-        last_exc: Exception | None = None
-        for attempt in range(self.max_retries + 1):
-            try:
-                resp = self._client.post(
-                    self.endpoint,
-                    headers=headers,
-                    json=payload,
-                    timeout=eff_timeout,
-                )
-            except httpx.TimeoutException as exc:
-                last_exc = RerankAPIError(f"Rerank API 请求超时（>{eff_timeout:.2f}s）")
-                if attempt < self.max_retries:
-                    time.sleep(self.retry_backoff_sec * (2**attempt))
-                    continue
-                raise last_exc from exc
-            except httpx.HTTPError as exc:
-                last_exc = RerankAPIError(f"Rerank API 网络异常: {type(exc).__name__}")
-                if attempt < self.max_retries:
-                    time.sleep(self.retry_backoff_sec * (2**attempt))
-                    continue
-                raise last_exc from exc
-
-            if resp.status_code == 200:
-                return self._parse_and_validate_response(resp, doc_count=len(documents))
-
-            brief = _extract_error_brief(resp)
-            err = RerankAPIError(
-                f"Rerank API 返回 HTTP {resp.status_code}: {brief}",
-                status_code=resp.status_code,
-            )
-            if resp.status_code in RETRYABLE_STATUS_CODES and attempt < self.max_retries:
-                last_exc = err
-                time.sleep(self.retry_backoff_sec * (2**attempt))
-                continue
-            raise err
-
-        assert last_exc is not None
-        raise last_exc
+        resp = _post_json_with_retry(
+            self._client,
+            endpoint=self.endpoint,
+            api_key=self.api_key,
+            payload=payload,
+            timeout_sec=eff_timeout,
+            max_retries=self.max_retries,
+            retry_backoff_sec=self.retry_backoff_sec,
+            label="Rerank API",
+            error_cls=RerankAPIError,
+        )
+        return self._parse_and_validate_response(resp, doc_count=len(documents))

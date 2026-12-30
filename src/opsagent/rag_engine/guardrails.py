@@ -42,6 +42,9 @@ EXPLICIT_ERR_CODE_RE = re.compile(r"\bERR[-_]\d{3,5}\b", flags=re.IGNORECASE)
 SNAKE_CASE_PARAM_RE = re.compile(r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b")
 CAMEL_CASE_PARAM_RE = re.compile(r"\b[a-z][a-z0-9]{1,}[A-Z][A-Za-z0-9]{2,}\b")
 DOTTED_PARAM_RE = re.compile(r"\b[a-zA-Z][a-zA-Z0-9_-]*(?:\.[a-zA-Z][a-zA-Z0-9_-]*)+\b")
+_VERSION_NUM_RE = re.compile(r"v?\d+(?:\.\d+)+", flags=re.IGNORECASE)
+_UPPER_CMD_RE = re.compile(r"\b[A-Z][A-Z0-9_]{3,}\b")
+_EXPLICIT_PARAM_RE = re.compile(r"[A-Za-z_]{5,}\.[A-Za-z_]{2,}|[a-z]+_[a-z]+")
 
 # 特定运维/数据库/缓存命令词（仅当在查询中显式以独立英文词出现且知识库未命中时拒答）
 SPECIFIC_COMMAND_KEYWORDS: frozenset[str] = frozenset(
@@ -81,14 +84,14 @@ def extract_specific_tech_identifiers(query: str) -> list[str]:
 
     for m in DOTTED_PARAM_RE.findall(query):
         # 排除版本号（如 v2.14.0）或纯数字小数
-        if re.fullmatch(r"v?\d+(?:\.\d+)+", m, flags=re.IGNORECASE):
+        if _VERSION_NUM_RE.fullmatch(m):
             continue
         _add(m)
     for m in SNAKE_CASE_PARAM_RE.findall(query):
         _add(m)
     for m in CAMEL_CASE_PARAM_RE.findall(query):
         _add(m)
-    for m in re.findall(r"\b[A-Z][A-Z0-9_]{3,}\b", query):
+    for m in _UPPER_CMD_RE.findall(query):
         if m in SPECIFIC_COMMAND_KEYWORDS:
             _add(m)
     return found
@@ -176,8 +179,7 @@ def rewrite_query(
 
     # 2) 仅当问题中不含明确 ERR-xxx 错误码且不含长英文参数名时，做轻量领域同义词扩展，避免冲淡精准词
     has_explicit_identifier = bool(
-        EXPLICIT_ERR_CODE_RE.search(base)
-        or re.search(r"[A-Za-z_]{5,}\.[A-Za-z_]{2,}|[a-z]+_[a-z]+", base)
+        EXPLICIT_ERR_CODE_RE.search(base) or _EXPLICIT_PARAM_RE.search(base)
     )
     if not has_explicit_identifier:
         for triggers, add_terms in QUERY_EXPANSION_RULES:
@@ -223,33 +225,34 @@ def should_refuse(
     if top_score < min_evidence_score:
         return True, f"最高证据相关性得分 {top_score:.3f} 低于安全阈值 {min_evidence_score:.2f}。"
 
-    # 精确错误码存在性硬校验：支持 3~5 位错误码（如 ERR-999 / ERR-9999），召回上下文未命中必须拒答
-    joined_top = "\n".join(
-        f"{r.chunk.section}\n{r.chunk.content}\n{r.chunk.parent_content}"
-        for r in retrieved[:5]
-    ).lower()
+    # 精确错误码与特定技术参数/命令存在性硬校验：仅当问题包含显式标识符时才拼接 Top-5 上下文
     explicit_err_codes = EXPLICIT_ERR_CODE_RE.findall(query)
-    if explicit_err_codes:
+    specific_idents = extract_specific_tech_identifiers(query)
+    if explicit_err_codes or specific_idents:
+        joined_top = "\n".join(
+            f"{r.chunk.section}\n{r.chunk.content}\n{r.chunk.parent_content}"
+            for r in retrieved[:5]
+        ).lower()
         for code in explicit_err_codes:
             pattern = rf"(?<![a-z0-9]){re.escape(code.lower())}(?![a-z0-9])"
             if not re.search(pattern, joined_top):
                 return True, f"知识库中未定义错误码 `{code.upper()}`，拒绝编造解释。"
-
-    # 特定技术配置参数/命令标识符召回命中校验：避免对未收录参数或命令强行套用邻近文档编答
-    specific_idents = extract_specific_tech_identifiers(query)
-    if specific_idents:
         for ident in specific_idents:
             pattern = rf"(?<![a-z0-9_]){re.escape(ident.lower())}(?![a-z0-9_])"
             if not re.search(pattern, joined_top):
                 return True, f"知识库未收录特定配置参数或命令 `{ident}` 的相关规范，拒绝无据推测。"
 
     # 关键技术实词交叉支撑校验（防止无关运维问题靠泛词混过阈值）
-    q_tokens = [t for t in tokenize_for_bm25(query) if len(t) >= 2]
-    if q_tokens:
-        top_text = "\n".join(f"{r.chunk.section} {r.chunk.parent_content}" for r in retrieved[:2]).lower()
-        overlap_ratio = sum(1 for t in set(q_tokens) if t in top_text) / len(set(q_tokens))
-        if overlap_ratio < 0.22 and top_score < min_evidence_score + 0.14:
-            return True, f"检索证据与问题核心词重合度过低（{overlap_ratio:.2f}），不足以支撑可靠回答。"
+    # 仅在分数处于保守区间 (< min_evidence_score + 0.14) 时才需要分词计算重合率，高分证据直接放行
+    if top_score < min_evidence_score + 0.14:
+        q_token_set = {t for t in tokenize_for_bm25(query) if len(t) >= 2}
+        if q_token_set:
+            top_text = "\n".join(
+                f"{r.chunk.section} {r.chunk.parent_content}" for r in retrieved[:2]
+            ).lower()
+            overlap_ratio = sum(1 for t in q_token_set if t in top_text) / len(q_token_set)
+            if overlap_ratio < 0.22:
+                return True, f"检索证据与问题核心词重合度过低（{overlap_ratio:.2f}），不足以支撑可靠回答。"
 
     return False, None
 
